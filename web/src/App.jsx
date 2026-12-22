@@ -246,8 +246,8 @@ function Play({ land, api, tutorial, onTutorial }) {
           </aside>
         )}
         {pick && <div className="pickbar"><p><b>{pick.title}</b><span>{pick.chosen.length}칸 골랐어요</span></p><div className="btns"><button className="btn" onClick={() => endPick(null)}>그만두기</button><button className="btn solid" onClick={() => endPick(pick.chosen)}>다 골랐어요</button></div></div>}
-        {message && <p key={message.at} className={`toast ${message.bad ? 'bad-toast' : ''}`} role="status">{message.text}</p>}
-        {task ? <Tutorial key={task.id} step={task} text={(tutorial.again && task.again) || task.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice />}
+        {message && !task && <p key={message.at} className={`toast ${message.bad ? 'bad-toast' : ''}`} role="status">{message.text}</p>}
+        {task ? <Tutorial key={task.id} step={task} text={(tutorial.again && task.again) || task.text} note={message?.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice />}
       </div>
     </Game.Provider>
   );
