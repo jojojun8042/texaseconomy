@@ -9,7 +9,7 @@
 | `shared` | 게임 규칙. 돈, 지수, 랜드마크, 주식, 전투 계산이 있고 서버와 화면이 같이 써요 |
 | `worker` | 게임 서버(Cloudflare Workers). 모든 행동을 판정하고 저장해요 |
 | `web` | 화면(React, MapLibre). Cloudflare Pages에 올려요 |
-| `sheet` | 시세를 받는 구글 시트 파일 |
+| `sheet` | 구글 시트로 시세를 시험해 본 파일. 공개 사이트에는 쓰지 않아요 |
 | `scripts` | 땅값, 랜드마크 칸, 시트 파일을 만드는 도구 |
 
 ## 내 컴퓨터에서 켜 보기
@@ -32,7 +32,7 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 ## 처음 배포할 때 필요한 것
 
 1. 저장소 Settings > Secrets and variables > Actions의 Secrets에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`를 넣어요. 텍사스 랜드에 넣은 것과 같은 값이에요.
-2. 같은 화면의 Variables에 `SHEET_CSV_URL`을 넣어요. `sheet/quotes.csv`를 구글 시트로 올린 뒤 "웹에 게시"에서 CSV로 게시한 주소예요. 비워 두면 주식만 멈추고 나머지는 돌아가요.
+2. 주식 시세는 꺼진 채로 배포돼요. Google Finance 안내문이 시세를 저장하거나 다시 보여 주는 걸 금지해서, `sheet/quotes.csv`는 공개 사이트에 연결하지 않아요. 써도 되는 시세를 정한 뒤에 켜요.
 3. Firebase 콘솔 > Authentication > 설정 > 승인된 도메인에 `economy.texaschess.kr`을 더해요.
 4. Cloudflare Pages의 `texaseconomy` 프로젝트에 사용자 지정 도메인 `economy.texaschess.kr`을 더하고, 도메인 회사에서 CNAME `economy`를 `texaseconomy.pages.dev`로 연결해요.
 
