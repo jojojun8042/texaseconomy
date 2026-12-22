@@ -3,6 +3,7 @@ import { DAY, HOUR, MINUTE, dayStart } from './time.js';
 
 export const STUDY_TD_PER_HOUR = 100;
 export const STUDY_DAY_LIMIT = 12 * HOUR; // 하루에 인정하는 공부 시간
+export const STUDY_STREAK_LIMIT = 6 * HOUR; // 플래너 타이머가 쉬지 않고 돌 수 있는 시간
 const SLACK = 3 * MINUTE; // 플래너와 서버의 시각 차이를 봐주는 시간
 
 export const studyTD = (ms) => (ms / HOUR) * STUDY_TD_PER_HOUR;

@@ -85,6 +85,38 @@ test('공부 확인을 켜면 서버가 들은 시간만 인정한다', () => {
   assert.ok(r.synced.missedMs > 1.8 * HOUR);
 });
 
+test('공부 끝 알림이 오지 않았어도 다음 날 공부는 인정한다', () => {
+  const g = newGame({ verifyFrom: T0 });
+  join(g, 'a', HOME);
+  g.now = T0 + HOUR;
+  g.do('a', 'study', { on: true }); // 끝 알림이 오지 않았다
+  g.now = T0 + 25 * HOUR;
+  g.do('a', 'study', { on: true });
+  g.now = T0 + 27 * HOUR;
+  near(g.do('a', 'sync', { logs: [log('next', T0 + 25 * HOUR, T0 + 27 * HOUR)] }).synced.td, 200);
+});
+
+test('끝 알림이 없으면 시작한 뒤 6시간까지만 공부한 것으로 본다', () => {
+  const g = newGame({ verifyFrom: T0 });
+  join(g, 'a', HOME);
+  g.now = T0;
+  g.do('a', 'study', { on: true });
+  g.now = T0 + 11 * HOUR;
+  const r = g.do('a', 'sync', { logs: [log('x', T0, T0 + 11 * HOUR)] });
+  assert.ok(r.synced.td >= 600 && r.synced.td < 606, String(r.synced.td));
+});
+
+test('끝 알림이 늦게 와도 시작한 뒤 6시간까지만 공부한 것으로 본다', () => {
+  const g = newGame({ verifyFrom: T0 });
+  join(g, 'a', HOME);
+  g.now = T0;
+  g.do('a', 'study', { on: true });
+  g.now = T0 + 11 * HOUR;
+  g.do('a', 'study', { on: false });
+  const r = g.do('a', 'sync', { logs: [log('x', T0, T0 + 11 * HOUR)] });
+  assert.ok(r.synced.td >= 600 && r.synced.td < 606, String(r.synced.td));
+});
+
 test('새벽 5시 정산: 세금이 들어오고 예산이 나가고 GDP가 적힌다', () => {
   const g = newGame();
   join(g, 'a', HOME);

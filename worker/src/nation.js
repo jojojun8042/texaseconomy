@@ -3,7 +3,7 @@ import { fail, integer, money } from './game.js';
 import { cleanPolicy, DEFAULT_POLICY, printMoney, START_MONEY, START_POP } from '../../shared/economy.js';
 import { INDICES, START_INDICES } from '../../shared/indices.js';
 import { legacyTD } from '../../shared/legacy.js';
-import { acceptStudy, logIntervals, studyTD, verifiedParts } from '../../shared/study.js';
+import { STUDY_STREAK_LIMIT, acceptStudy, logIntervals, studyTD, verifiedParts } from '../../shared/study.js';
 import { DAY, dayKey, dayStart, HOUR } from '../../shared/time.js';
 import { MAX_CONSCRIPT } from '../../shared/war.js';
 import { capacity, freeCell, ownCell } from './lands.js';
@@ -119,8 +119,11 @@ function soldiers(g, uid, { n }) {
 function study(g, uid, { on }, now) {
   if (!g.nation(uid)) return { ok: true };
   const open = g.one('SELECT rowid AS id, s FROM study WHERE uid = ? AND e IS NULL', uid);
-  if (on === true && !open) g.run('INSERT INTO study (uid, s) VALUES (?, ?)', uid, now);
-  if (on !== true && open) g.run('UPDATE study SET e = ? WHERE rowid = ?', now, open.id);
+  // 끝 알림이 오지 않았으면 시작한 뒤 6시간에 끝난 것으로 보고, 새로 시작한 공부는 따로 적는다
+  const limit = open && open.s + STUDY_STREAK_LIMIT;
+  const expired = open && now > limit;
+  if (open && (on !== true || expired)) g.run('UPDATE study SET e = ? WHERE rowid = ?', Math.min(now, limit), open.id);
+  if (on === true && (!open || expired)) g.run('INSERT INTO study (uid, s) VALUES (?, ?)', uid, now);
   g.run('DELETE FROM study WHERE uid = ? AND s < ?', uid, now - 40 * DAY);
   touch(g, uid, now);
   return { ok: true };
@@ -129,7 +132,7 @@ function study(g, uid, { on }, now) {
 function sync(g, uid, { logs }, now) {
   const n = g.named(uid);
   const seen = new Set(g.all('SELECT log_id FROM seen WHERE uid = ?', uid).map((r) => r.log_id));
-  const watched = g.all('SELECT s, e FROM study WHERE uid = ?', uid).map((r) => [r.s, r.e ?? Math.min(now, r.s + 12 * HOUR)]);
+  const watched = g.all('SELECT s, e FROM study WHERE uid = ?', uid).map((r) => [r.s, r.e ?? Math.min(now, r.s + STUDY_STREAK_LIMIT)]);
   const fresh = [];
   let missedMs = 0;
   const length = (list) => list.reduce((sum, [s, e]) => sum + e - s, 0);
