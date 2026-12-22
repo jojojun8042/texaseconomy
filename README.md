@@ -30,7 +30,7 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 
 ## 처음 배포할 때 필요한 것
 
-1. 저장소 Settings > Secrets and variables > Actions의 Secrets에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`를 넣어요. 텍사스 랜드에 넣은 것과 같은 값이에요.
+1. 저장소 Settings > Secrets and variables > Actions의 Secrets에 `CLOUDFLARE_API_TOKEN`을 넣어요. 토큰으로 볼 수 있는 계정이 여러 개일 때만 `CLOUDFLARE_ACCOUNT_ID`도 넣어요.
 2. [주식시세정보](https://www.data.go.kr/data/15094808/openapi.do)와 [증권상품시세정보](https://www.data.go.kr/data/15094806/openapi.do)(KODEX 200용)를 공공데이터포털에서 각각 활용신청하고, 받은 인증키를 같은 곳에 `DATA_GO_KR_KEY`로 넣어요. 두 신청의 인증키는 같아요. 없으면 주식 가격만 비어 있어요.
 3. Firebase 콘솔 > Authentication > 설정 > 승인된 도메인에 `economy.texaschess.kr`을 더해요.
 4. Cloudflare Pages의 `texaseconomy` 프로젝트에 사용자 지정 도메인 `economy.texaschess.kr`을 더하고, 도메인 회사에서 CNAME `economy`를 `texaseconomy.pages.dev`로 연결해요.
