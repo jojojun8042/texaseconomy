@@ -12,7 +12,7 @@ import { syncText } from './money.js';
 import { practiceServer } from './practice.js';
 import { cellAllowed, finishTutorial, STEPS, wantsTutorial } from './tutorial.js';
 import { mapLabels } from './relations.js';
-import { amount, cellTitle, shortCount, unseen } from './util.js';
+import { amount, cellTitle, haltText, shortCount, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
 import MapView, { flyTo } from './components/MapView.jsx';
 import { IndexBar, tone } from './components/Ui.jsx';
@@ -234,7 +234,7 @@ function Play({ land, api, tutorial, onTutorial }) {
             </button>
           ))}
         </nav>
-        <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={cue || pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend /></div>
+        <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={cue || pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend />{me.suspended && <p className="banner crisis halt" role="status">{haltText(me.suspended)} 보기와 게임 기록 삭제만 할 수 있어요. 이의는 이용약관에 적힌 이메일로 보내 주세요.</p>}</div>
         {!started && !panel && !tutorial && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요. 섬에서 시작하면 바닷가에 항구를 지어야 다른 땅으로 갈 수 있어요.</p>}
         {panel && (
           <aside className="panel" aria-label={menu ? menu[1] : '칸'}>

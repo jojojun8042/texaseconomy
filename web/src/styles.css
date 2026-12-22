@@ -176,3 +176,29 @@ summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; al
   .inline.three { flex-wrap: wrap; } .inline.three .num { flex: 1 0 30%; }
 }
 @media (prefers-reduced-motion: no-preference) { .panel { animation: open .18s ease-out; } @keyframes open { from { opacity: 0; } } }
+
+/* 관리자 화면 (/admin) */
+.halt { position: absolute; z-index: 1; top: 12px; left: 12px; right: 12px; max-width: 640px; }
+.tag.amber { background: var(--warn-bg); color: var(--warn); }
+.admin { min-height: 100dvh; background: var(--paper); }
+.admin-top { background: var(--head); color: var(--on-head); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: calc(10px + env(safe-area-inset-top)) max(20px, calc((100vw - 1160px) / 2)) 10px; }
+.admin-top h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; } .admin-top nav { display: flex; gap: 18px; } .admin-top nav > * { color: var(--on-head); text-decoration: none; min-height: 44px; display: flex; align-items: center; white-space: nowrap; }
+.admin-top :focus-visible { outline-color: var(--gold); }
+.admin main { max-width: 1200px; margin: 0 auto; padding: 16px 20px 64px; display: flex; flex-direction: column; gap: 18px; }
+.admin-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 24px; border-bottom: 1px solid var(--line); padding-bottom: 16px; } .admin-sum dt { color: var(--muted); font-size: .8125rem; } .admin-sum dd { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; } .admin-sum small { display: block; font-weight: 400; color: var(--muted); }
+.admin-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; } .admin-filter .num { flex: 0 1 240px; } .check { display: flex; align-items: center; gap: 8px; min-height: 44px; } .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--main); }
+.admin-scroll { overflow-x: auto; } .admin-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .admin-table th, .admin-table td { padding: 6px 0 6px 16px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); } .admin-table th:first-child { text-align: left; padding-left: 0; font-weight: 400; } .admin-table thead th { color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.admin-table tbody tr { cursor: pointer; } .admin-table tbody tr:hover { background: var(--soft); } .admin-table .link { min-height: 36px; text-decoration: none; }
+.admin-name { font-size: 1.625rem; font-weight: 800; letter-spacing: -.02em; } .admin-name .tag { letter-spacing: 0; vertical-align: 4px; }
+.admin-cols { columns: 2 380px; column-gap: 40px; } .admin-cols .section { break-inside: avoid; margin-bottom: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+.admin-long { max-height: 300px; overflow: auto; } .list .link.name { margin-left: 0; font-size: 1rem; }
+.admin-ix li, .admin-days li { display: grid; grid-template-columns: 52px 1fr 92px; align-items: center; gap: 10px; padding: 4px 0; } .admin-ix b, .admin-days b { text-align: right; font-variant-numeric: tabular-nums; } .admin-days > li > i { display: block; height: 8px; background: var(--line); } .admin-days i i { display: block; height: 100%; background: #3f8fb0; } .admin-days i .hot { background: #d9465a; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 14px; } .admin main > .section { max-width: 100%; } .admin main > .section > .btn { align-self: flex-start; min-width: 200px; }
+.num textarea { font: inherit; font-size: 1rem; color: var(--ink); background: var(--page); border: 1.5px solid var(--line); border-radius: 6px; padding: 10px; resize: vertical; max-width: 640px; } .num #admin-to { max-width: 360px; } .num textarea:focus-visible { outline: 0; border-color: var(--main); }
+.admin-land { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; } .admin-map { position: relative; height: min(68vh, 640px); background: var(--soft); } .admin-side { display: flex; flex-direction: column; gap: 14px; } .admin-side .tabs button { font-size: .875rem; } .admin-picked { max-height: 220px; overflow: auto; }
+.confirm { display: flex; flex-direction: column; gap: 14px; width: min(480px, calc(100vw - 32px)); } .confirm:not([open]) { display: none; } .notice.confirm ul { margin: 0; } .notice.confirm .btn { width: auto; }
+.confirm table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } .confirm th, .confirm td { text-align: left; font-weight: 400; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); } .confirm thead th { color: var(--muted); font-size: .8125rem; } .confirm blockquote { margin: 0; background: var(--soft); border-radius: 6px; padding: 12px; }
+@media (max-width: 899px) {
+  .admin main { padding: 12px 16px 48px; } .admin-top { padding-left: 16px; padding-right: 16px; } .admin-top h1 { font-size: 1.0625rem; } .admin-top nav { gap: 14px; font-size: .875rem; }
+  .admin-sum { grid-template-columns: 1fr 1fr; } .admin-land { grid-template-columns: minmax(0, 1fr); } .admin-map { height: 46vh; } .admin-grid { grid-template-columns: 1fr 1fr; } .admin-filter .num { flex: 1 1 140px; }
+}

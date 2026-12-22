@@ -51,6 +51,9 @@ export function cellTitle(cell, capital, mark) {
   return `수도 ${DIRECTIONS[(Math.round(angle / 45) + 8) % 8]}쪽 ${count(gridDistance(capital, cell))}칸`;
 }
 
+// 이용이 정지된 사람에게 보여 줄 말
+export const haltText = ({ until, reason, forever }) => `이용이 정지됐어요. ${forever ? '영구 정지예요.' : `${timeText(until)}까지예요.`} 이유: ${reason}`;
+
 export const unseen = (alerts, seen) => alerts.filter((a) => a.id > seen);
 
 const DARK = '(prefers-color-scheme: dark)';
