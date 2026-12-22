@@ -18,7 +18,7 @@ const FALL_VASSAL_DAYS = 14;
 const openWars = (g, uid) => g.all("SELECT * FROM wars WHERE state != 'over' AND (a = ? OR b = ?) ORDER BY id", uid, uid);
 const enemyOf = (w, uid) => (w.a === uid ? w.b : w.a);
 const landOf = (g, uid) => g.all('SELECT cell FROM cells WHERE owner = ?', uid).map((c) => c.cell);
-const occupied = (g, w, uid) => g.all('SELECT cell FROM cells WHERE war = ? AND occupier = ?', w.id, uid).map((c) => c.cell);
+export const occupied = (g, w, uid) => g.all('SELECT cell FROM cells WHERE war = ? AND occupier = ?', w.id, uid).map((c) => c.cell);
 
 // 공격할 수 있는 상대 칸: 붙은 칸과, 내 항구에서 배로 갈 수 있는 칸
 function frontier(g, uid, mine, theirs, now) {
@@ -209,7 +209,7 @@ function weaker(g, w) {
   return diff ? (diff < 0 ? w.a : w.b) : null;
 }
 
-// how: 'capital' 수도 함락(winner가 이김), 'time' 7번 판정 끝, 'peace' 합의(keep에 넘길 칸 [칸, 새 주인]), 'gone' 상대가 사라짐
+// how: 'capital' 수도 함락(winner가 이김), 'time' 7번 판정 끝, 'peace' 합의(keep에 넘길 칸 [칸, 새 주인]), 'gone' 상대가 사라짐, 'void' 관리자가 무효로 함
 export function endWar(g, w, how, winner, now, keep = []) {
   const loser = how === 'capital' ? enemyOf(w, winner) : weaker(g, w);
   const best = how === 'capital' ? winner : loser && enemyOf(w, loser);
@@ -222,7 +222,7 @@ export function endWar(g, w, how, winner, now, keep = []) {
   g.run("UPDATE wars SET state = 'over', ended_at = ?, note = ? WHERE id = ?", now, how, w.id);
   for (const t of ['war_plans', 'war_help', 'peace']) g.run(`DELETE FROM ${t} WHERE war = ?`, w.id);
   g.bump();
-  if (how === 'gone') return;
+  if (how === 'gone' || how === 'void') return;
 
   if (how === 'capital') capitalFell(g, winner, loser, oldCapital, now);
   for (const u of [w.a, w.b]) {

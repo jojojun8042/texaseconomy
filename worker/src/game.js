@@ -13,6 +13,7 @@ import * as clans from './clans.js';
 import * as ranking from './ranking.js';
 import * as ports from './ports.js';
 import * as admin from './admin.js';
+import * as adminDeals from './adminDeals.js';
 import { effectsOf, settleDay } from './settle.js';
 
 // 플레이어에게 그대로 보여 줘도 되는 오류
@@ -26,15 +27,17 @@ export const fail = (message, status) => { throw new GameError(message, status);
 
 // 파일들이 서로를 불러와서, 모두 읽힌 다음인 첫 요청 때 모은다
 let OPS = null;
-const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops });
+const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops, ...adminDeals.ops });
+const isAdminOp = (op) => Object.hasOwn(admin.ops, op) || Object.hasOwn(adminDeals.ops, op);
 // 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
-const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount', ...Object.keys(admin.ops)]);
+const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
 
 export class Game {
   // store: { sql(질의, ...값) → 줄 목록, exec(여러 문장), atomic(함수) }
-  // limitsFrom: 이용약관에 회수와 정지가 들어가는 때, namesFrom: 개인정보처리방침에 관리자 기록이 들어가는 때
-  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity }, now) {
-    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom });
+  // limitsFrom: 이용약관에 회수와 정지가 들어가는 때, namesFrom: 개인정보처리방침에 관리자 기록이 들어가는 때,
+  // dealsFrom: 이용약관에 조약과 전쟁 등을 고치는 일이 들어가는 때
+  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity, dealsFrom = Infinity }, now) {
+    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom, dealsFrom });
     exec(SCHEMA);
     for (const [table, column, type] of ADDED) if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
@@ -65,13 +68,13 @@ export class Game {
   handle(body, now) {
     const op = Object.hasOwn(allOps(), body.op) ? OPS[body.op] : fail('알 수 없는 요청이에요.');
     if (typeof body.uid !== 'string' || !body.uid) fail('로그인이 필요해요.', 401);
-    if (Object.hasOwn(admin.ops, body.op)) {
+    if (isAdminOp(body.op)) {
       if (body.admin !== true) fail('관리자만 할 수 있어요.', 403);
     } else if (!READS.has(body.op) && !['seenAlerts', 'tutorialDone'].includes(body.op)) admin.checkSuspended(this, body.uid, now); // 정지돼도 보기와 기록 삭제는 할 수 있다
     return this.atomic(() => {
       this.catchUp(now);
       const extra = op(this, body.uid, body, now);
-      return READS.has(body.op) ? extra : { ...nation.ops.me(this, body.uid, body, now), ...extra };
+      return READS.has(body.op) || isAdminOp(body.op) ? extra : { ...nation.ops.me(this, body.uid, body, now), ...extra };
     });
   }
 

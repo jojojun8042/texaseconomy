@@ -17,7 +17,7 @@ const MapView = lazy(() => import('./MapView.jsx'));
 export const FLAGS = { day: '하루 11시간 이상', streak: '연속 5시간 30분 이상' };
 const HOUR = 3600000;
 
-// ask: { title, lines [[이름, 전, 뒤]], notes, quote, button, confirm(적어야 하는 나라 이름), op, body, done }
+// ask: { title, lines [[이름, 전, 뒤]], notes, quote, button, confirm(적어야 하는 나라나 클랜 이름), op, body, done }
 export function Confirm({ ask, onYes, onClose }) {
   const box = useRef(null);
   const [typed, setTyped] = useState('');
@@ -41,7 +41,7 @@ export function Confirm({ ask, onYes, onClose }) {
       {ask.lines.length > 0 && <table><thead><tr><th scope="col">값</th><th scope="col">바꾸기 전</th><th scope="col">바꾼 뒤</th></tr></thead><tbody>{ask.lines.map(([name, a, b]) => <tr key={name}><th scope="row">{name}</th><td>{a}</td><td><b>{b}</b></td></tr>)}</tbody></table>}
       {ask.quote && <blockquote>{ask.quote}</blockquote>}
       <ul className="plain">{ask.notes.map((x) => <li key={x}>{x}</li>)}</ul>
-      {ask.confirm && <label className="num"><span>계속하려면 나라 이름을 그대로 적어 주세요: <b>{ask.confirm}</b></span><span className="num-box"><input id="confirm-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></span></label>}
+      {ask.confirm && <label className="num"><span>계속하려면 이름을 그대로 적어 주세요: <b>{ask.confirm}</b></span><span className="num-box"><input id="confirm-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></span></label>}
       {error && <p className="banner crisis" role="alert">{error}</p>}
       <div className="btns"><button className="btn" disabled={busy} onClick={() => box.current.close()}>그만두기</button><button className={`btn solid ${ask.confirm ? 'red' : ''}`} disabled={busy || (!!ask.confirm && typed !== ask.confirm)} onClick={yes}>{ask.button}</button></div>
     </dialog>

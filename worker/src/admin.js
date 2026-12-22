@@ -15,8 +15,8 @@ import { weekGdp } from './ranking.js';
 const FOREVER = 36500 * DAY;
 const LOCKED = '이용약관에 관련 조항이 생긴 뒤에 할 수 있어요.';
 const text = (v, max, message) => { v = typeof v === 'string' ? v.trim() : ''; return v && v.length <= max ? v : fail(message); };
-const reasonOf = (v) => text(v, 100, '이유를 100자 안으로 적어 주세요.');
-const show = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+export const reasonOf = (v) => text(v, 100, '이유를 100자 안으로 적어 주세요.');
+export const show = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const target = (g, id) => g.nation(String(id ?? '')) || fail('없는 나라예요. 기록을 지웠을 수 있어요.', 404);
 
 // ---------- 정지 ----------
@@ -69,22 +69,26 @@ export const dropBars = (g, now) => g.run('DELETE FROM barred WHERE until <= ?',
 // ---------- 기록 ----------
 
 // extra에는 누구인지 알 수 있는 것(칸, 이름, 보낸 글)을 따로 담는다. 개인정보처리방침이 바뀌기 전에는 어느 나라인지 남기지 않는다
-function log(g, admin, action, n, detail, extra, reason, now) {
+// others는 함께 낀 다른 나라들, hide는 이유에 적혀 있으면 가릴 이름들
+export function log(g, admin, action, n, detail, extra, reason, now, { others = [], hide = n ? [n.nick] : [] } = {}) {
   const named = now >= g.namesFrom;
-  g.run('INSERT INTO admin_log (at, admin, action, target, detail, extra, reason) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    now, admin, action, n && named ? n.uid : '', detail, named ? extra : '', n && !named ? reason.replaceAll(n.nick, '(나라)') : reason);
+  g.run('INSERT INTO admin_log (at, admin, action, target, others, detail, extra, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    now, admin, action, n && named ? n.uid : '', JSON.stringify(named ? others : []), detail, named ? extra : '', named ? reason : hide.reduce((s, name) => s.replaceAll(name, '(이름)'), reason));
 }
 
 // 게임 기록을 지우면 한 일만 남기고 누구였는지는 지운다
 export function forgetNation(g, uid) {
   g.run("UPDATE admin_log SET target = '', extra = '', reason = '' WHERE target = ?", uid);
   g.run("UPDATE admin_log SET admin = '' WHERE admin = ?", uid);
+  for (const l of g.all('SELECT id, others FROM admin_log WHERE instr(others, ?)', JSON.stringify(uid))) {
+    g.run("UPDATE admin_log SET others = ?, reason = '' WHERE id = ?", JSON.stringify(JSON.parse(l.others).filter((x) => x !== uid)), l.id);
+  }
 }
 
 const logView = (g) => (l) => {
   const n = l.target && g.nation(l.target);
   const by = l.admin && g.nation(l.admin);
-  return { id: l.id, at: l.at, action: l.action, detail: l.detail + l.extra, reason: l.reason, by: by ? by.nick : '관리자', nation: n ? { id: n.uid, nick: n.nick } : null };
+  return { id: l.id, at: l.at, action: l.action, detail: l.detail + l.extra, reason: l.reason, by: by ? by.nick : '관리자', nation: n ? { id: n.uid, nick: n.nick } : null, others: JSON.parse(l.others).map((id) => ({ id, nick: g.nick(id) })) };
 };
 
 // ---------- 보기 ----------
@@ -108,8 +112,8 @@ const row = (g, n, now) => ({
   weekMs: g.one('SELECT COALESCE(SUM(e - s), 0) AS ms FROM accepted WHERE uid = ? AND e > ?', n.uid, now - 7 * DAY).ms,
   suspendedUntil: n.suspended_until > now ? n.suspended_until : 0, flags: flagsOf(g, n.uid),
 });
-const r2 = (v) => Math.round(v * 100) / 100;
-const date = (v) => (Number.isFinite(v) ? v : null);
+export const r2 = (v) => Math.round(v * 100) / 100;
+export const date = (v) => (Number.isFinite(v) ? v : null);
 
 function adminHome(g, uid, _, now) {
   const nations = g.all('SELECT * FROM nations ORDER BY joined_at DESC').map((n) => row(g, n, now));
@@ -135,7 +139,7 @@ function adminNation(g, uid, { id }, now) {
     now, limited: locked(g, uid, n, now), limitsFrom: date(g.limitsFrom), namesFrom: date(g.namesFrom), row: row(g, n, now), values: valuesOf(n), given: JSON.parse(n.given),
     info: nationInfo(g, n.uid, now),
     study: { days: [...days].map(([day, ms]) => ({ day, ms })), sessions: list.slice(0, 40) },
-    log: g.all('SELECT * FROM admin_log WHERE target = ? ORDER BY id DESC LIMIT 50', n.uid).map(logView(g)),
+    log: g.all('SELECT * FROM admin_log WHERE target = ? OR instr(others, ?) ORDER BY id DESC LIMIT 50', n.uid, JSON.stringify(n.uid)).map(logView(g)),
   };
 }
 

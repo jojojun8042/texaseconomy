@@ -81,3 +81,79 @@ test('정지된 사람에게 언제까지인지와 이유를 알려 준다', asy
   assert.match(haltText({ until: T0 + 3 * DAY, reason: '꾸민 기록', forever: false }), /^이용이 정지됐어요\. 12\. 25\. 오전 10:00까지예요\. 이유: 꾸민 기록/);
   assert.match(haltText({ until: 9e15, reason: 'x', forever: true }), /영구 정지예요/);
 });
+
+// ---------- 2차: 관계와 거래 ----------
+
+const KINDS = ['treaties', 'wars', 'vassals', 'ports', 'clans', 'loans', 'orders'];
+function deals(opts) {
+  const g = world({ namesFrom: 0, ...opts });
+  g.do('a', 'propose', { kind: 'ally', to: 'b' });
+  g.do('b', 'answerTreaty', { id: 1, accept: true });
+  g.do('a', 'clanCreate', { name: '첫클랜' });
+  g.run("INSERT INTO wars (a, b, at, start_at, state) VALUES ('a', 'b', 0, 0, 'on')");
+  g.run("INSERT INTO vassals (uid, lord, until) VALUES ('b', 'a', ?)", g.now + 9 * DAY);
+  g.run("INSERT INTO port_passes (uid, owner, days, fee, state, at, ends_at) VALUES ('b', 'a', 7, 50, 'on', 0, ?)", g.now + DAY);
+  g.run("INSERT INTO loans (uid, amount, rate, days, state, at, due_at) VALUES ('a', 1e6, 0.01, 7, 'on', 0, ?), ('b', 100, 0.01, 7, 'on', 0, ?)", g.now + DAY, g.now + DAY);
+  g.run("INSERT INTO loans (uid, lender, amount, rate, days, state, at, due_at) VALUES ('b', 'a', 200, 0.01, 7, 'on', 0, ?)", g.now + DAY);
+  g.run("INSERT INTO stock_orders (uid, id, side, qty, at, day, hold, state) VALUES ('a', 'KRX:005930', 'buy', 2, ?, '2026-12-22', 300, 'wait')", g.now);
+  return g;
+}
+const dealsHtml = (g, kind, more = {}) => draw('AdminDeals', 'default', { data: g.boss('adminDeals'), first: kind, act() {}, ...more });
+
+test('관계와 거래: 일곱 가지가 모두 그려지고, 비어 있어도 괜찮다', async () => {
+  const g = deals();
+  const text = { treaties: '동맹', wars: '전쟁 중', vassals: '속국', ports: '항구', clans: '첫클랜', loans: '은행', orders: '삼성전자' };
+  for (const kind of KINDS) {
+    const html = await dealsHtml(g, kind);
+    assert.ok(html.includes(text[kind]), kind);
+    assert.ok(html.includes('가나라'), kind);
+    await dealsHtml(world(), kind);
+  }
+});
+
+test('약관에 적히기 전에는 손해 볼 수 있는 일을 누를 수 없고, 까닭이 보인다', async () => {
+  const button = (html, name) => html.match(new RegExp(`<button[^>]*>${name}</button>`))?.[0] || assert.fail(`${name} 버튼이 없어요`);
+  for (const [kind, name] of [['treaties', '조약 끝내기'], ['wars', '무효로 끝내기'], ['vassals', '속국 풀기'], ['ports', '빌린 기간 끝내기'], ['clans', '해산하기'], ['orders', '주문 취소하기']]) {
+    const html = await dealsHtml(deals(), kind);
+    assert.match(button(html, name), /disabled/, name);
+    assert.match(html, /이용약관에 적힌 뒤/, name);
+    assert.doesNotMatch(button(await dealsHtml(deals({ dealsFrom: 0 }), kind), name), /disabled/, name);
+  }
+  assert.doesNotMatch(button(await dealsHtml(deals(), 'clans'), '이름 바꾸기'), /disabled/);
+});
+
+test('은행 대출은 갚을 돈이 모자랄 때만 늦출 수 있다', async () => {
+  const html = await dealsHtml(deals(), 'loans');
+  const delay = html.match(/<button[^>]*>갚는 날 늦추기<\/button>/g);
+  assert.deepEqual(delay.map((b) => /disabled/.test(b)), [false, true, true], '모자란 나라, 넉넉한 나라, 나라끼리(잠김)');
+});
+
+test('확인 창에 바꾸기 전과 뒤가 보이고, 내 나라가 끼면 한 번 더 알려 준다', async () => {
+  const { askOf } = await vite.ssrLoadModule('/src/adminDeals.js');
+  const g = deals();
+  const v = g.boss('adminDeals');
+  const loan = v.loans.find((l) => l.short);
+  const delay = askOf('loans', 'loanDelay', loan, { days: 3 }, { reason: '보상' }, v);
+  assert.deepEqual(delay.lines[0].slice(0, 1), ['갚는 날']);
+  assert.notEqual(delay.lines[0][1], delay.lines[0][2]);
+  assert.deepEqual(delay.body, { what: 'loanDelay', id: loan.id, reason: '보상', days: 3, from: loan.dueAt });
+  assert.equal(delay.confirm, undefined);
+  assert.doesNotMatch(delay.notes.join(), /내 나라/);
+  const end = askOf('treaties', 'treatyEnd', v.treaties[0], {}, { reason: 'x', cause: 'rule' }, { ...v, me: 'b' });
+  assert.equal(end.confirm, '가나라');
+  assert.equal(end.body.cause, 'rule');
+  assert.match(end.notes.join(), /내 나라/);
+  // 화면이 만든 요청을 서버가 그대로 받아들인다
+  assert.ok(g.boss('adminDeal', delay.body).loans);
+  const clan = v.clans[0];
+  g.boss('adminDeal', askOf('clans', 'clanMoney', clan, { money: 100 }, { reason: 'x' }, v).body);
+  g.boss('adminDeal', askOf('clans', 'clanName', clan, { name: '새이름' }, { reason: 'x' }, v).body);
+  assert.deepEqual(g.boss('adminDeals').clans.map((c) => [c.name, c.money]), [['새이름', 100]]);
+});
+
+test('여러 나라가 낀 기록에는 모두의 이름이 보인다', async () => {
+  const g = deals({ dealsFrom: 0 });
+  g.boss('adminDeal', { what: 'treatyEnd', id: g.boss('adminDeals').treaties[0].id, reason: '시험', cause: 'error', confirm: '가나라' });
+  const html = await draw('Admin', 'Log', { data: g.boss('adminHome'), onOpen() {} });
+  assert.match(html, /가나라/); assert.match(html, /나나라/); assert.match(html, /동맹 끝내기/);
+});

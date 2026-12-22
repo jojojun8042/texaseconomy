@@ -106,11 +106,7 @@ export function settleLoans(g, T) {
     if (n.treasury >= owed) {
       g.pay(l.uid, -owed, l.lender ? `${g.nick(l.lender)}에 갚기` : '은행 대출 갚기', T);
       if (l.lender) g.pay(l.lender, owed, `${josa(n.nick, '이', '가')} 갚음`, T);
-      close(g, l);
-      if (!l.late) {
-        g.run('UPDATE nations SET good_loans = good_loans + 1 WHERE uid = ?', l.uid);
-        if (n.good_loans + 1 >= 3 && n.credit !== 'A') grade(g, l.uid, 1, T);
-      }
+      repaid(g, l, T);
     } else if (l.lender) defaulted(g, l, T);
     else late(g, l, T);
   }
@@ -126,7 +122,16 @@ function useDeposit(g, uid, owed, T) {
   g.pay(uid, take, '빚을 갚으려고 예금 찾기', T);
 }
 
-function close(g, l) {
+// 다 갚은 대출을 닫는다. 연체 없이 3번 갚으면 등급이 오른다
+export function repaid(g, l, T) {
+  closeLoan(g, l);
+  if (l.late) return;
+  g.run('UPDATE nations SET good_loans = good_loans + 1 WHERE uid = ?', l.uid);
+  const n = g.nation(l.uid);
+  if (n.good_loans >= 3 && n.credit !== 'A') grade(g, l.uid, 1, T);
+}
+
+export function closeLoan(g, l) {
   g.run('DELETE FROM loans WHERE id = ?', l.id);
   g.run('UPDATE cells SET pledged = 0 WHERE pledged = ?', l.id);
 }
@@ -134,7 +139,7 @@ function close(g, l) {
 // 나라끼리 대출 부도: 담보가 넘어가고 남은 빚은 없어진다
 function defaulted(g, l, T) {
   for (const c of g.all('SELECT cell FROM cells WHERE pledged = ? AND owner = ? AND occupier IS NULL', l.id, l.uid)) transfer(g, c.cell, l.lender);
-  close(g, l);
+  closeLoan(g, l);
   fitPeople(g, l.uid);
   grade(g, l.uid, -1, T);
   g.alert(l.uid, 'loan', `${g.nick(l.lender)}에서 빌린 돈을 갚지 못해서 담보로 잡힌 땅이 넘어갔어요.`, T);
@@ -159,7 +164,7 @@ function late(g, l, T) {
     left -= price;
     count++;
   }
-  close(g, l);
+  closeLoan(g, l);
   fitPeople(g, l.uid);
   g.alert(l.uid, 'loan', `연체가 7일이 돼서 은행이 땅 ${count}칸을 가져갔어요.`, T);
 }

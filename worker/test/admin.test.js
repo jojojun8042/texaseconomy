@@ -408,7 +408,7 @@ test('빈 칸 주위 여섯 칸을 줘도 땅 규칙이 깨지지 않는다', ()
 test('관리자 기능이 생기기 전의 저장소도 그대로 이어서 쓴다', () => {
   const db = new DatabaseSync(':memory:');
   const sql = (query, ...args) => { const st = db.prepare(query); return /^\s*(select|pragma)/i.test(query) ? st.all(...args) : (st.run(...args), []); };
-  const old = SCHEMA.replace(/,\n {2}suspended_from[^\n]*\n/, '\n').replace(/CREATE TABLE IF NOT EXISTS admin_log[^\n]*\n/, '');
+  const old = SCHEMA.replace(/,\n {2}suspended_from[^\n]*\n/, '\n').replace(/CREATE TABLE IF NOT EXISTS admin_log[^\n]*\n/, '').replace(', given REAL NOT NULL DEFAULT 0', '');
   assert.doesNotMatch(old, /suspended|given|admin_log/);
   db.exec(old);
   sql("INSERT INTO nations (uid, nick, hue, joined_at, ix, policy, treasury, last_sync, last_seen) VALUES ('a', '옛나라', 20, 1, ?, ?, 123, 1, 1)", JSON.stringify(START_INDICES), JSON.stringify(DEFAULT_POLICY));
@@ -416,4 +416,17 @@ test('관리자 기능이 생기기 전의 저장소도 그대로 이어서 쓴�
   assert.equal(g.handle({ uid: 'a', op: 'me' }, T0).nation.treasury, 123);
   assert.equal(g.handle({ uid: 'boss', op: 'adminNation', admin: true, id: 'a' }, T0).values.treasury, 123);
   new Game({ sql, exec: (s) => db.exec(s), atomic: (fn) => fn(), land }, T0); // 두 번 켜도 괜찮다
+});
+
+test('1차 관리자 화면 때의 저장소도 이어서 쓰고, 그때 기록이 그대로 보인다', () => {
+  const db = new DatabaseSync(':memory:');
+  const sql = (query, ...args) => { const st = db.prepare(query); return /^\s*(select|pragma)/i.test(query) ? st.all(...args) : (st.run(...args), []); };
+  const old = SCHEMA.replace(', given REAL NOT NULL DEFAULT 0', '').replace(", others TEXT NOT NULL DEFAULT '[]'", '');
+  assert.notEqual(old, SCHEMA);
+  db.exec(old);
+  sql("INSERT INTO admin_log (at, admin, action, target, detail, reason) VALUES (1, 'boss', 'adminAlert', '', '옛 기록', '')");
+  sql("INSERT INTO clans (name, hue, code, leader, money) VALUES ('옛클랜', 20, 'x', 'a', 5)");
+  const g = new Game({ sql, exec: (s) => db.exec(s), atomic: (fn) => fn(), land }, T0);
+  assert.deepEqual(g.handle({ uid: 'boss', op: 'adminHome', admin: true }, T0).log.map((l) => [l.detail, l.others]), [['옛 기록', []]]);
+  assert.deepEqual(g.handle({ uid: 'boss', op: 'adminDeals', admin: true }, T0).clans.map((c) => [c.name, c.money, c.given]), [['옛클랜', 5, 0]]);
 });

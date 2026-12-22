@@ -1,4 +1,4 @@
-// 관리자 화면 (/admin): 로그인, 한눈에 보기, 알림 보내기, 기록. 나라 하나는 AdminNation.jsx가 맡는다.
+// 관리자 화면 (/admin): 로그인, 한눈에 보기, 알림 보내기, 기록. 나라 하나는 AdminNation.jsx, 여러 나라 사이의 일은 AdminDeals.jsx가 맡는다.
 // 여기서 숨기는 것은 보호가 아니다. 관리자인지는 요청마다 서버가 로그인한 구글 계정으로 확인한다
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { auth, DEV_UID } from '../firebase.js';
 import { studyText } from '../adminForm.js';
 import { ago, amount, count, dayText, shortCount, timeText } from '../util.js';
+import AdminDeals from './AdminDeals.jsx';
 import AdminNation, { Confirm, FLAGS } from './AdminNation.jsx';
 import { Empty, Section, Swatch, Tabs } from './Ui.jsx';
 
@@ -90,13 +91,13 @@ export function Log({ data, onOpen }) {
 export const LogList = ({ list, onOpen }) => (list.length ? (
   <ul className="list">{list.map((l) => (
     <li key={l.id}>
-      <p>{l.nation && (onOpen ? <button className="link name" onClick={() => onOpen(l.nation.id)}>{l.nation.nick}</button> : <b>{l.nation.nick}</b>)} {l.detail}</p>
+      <p>{[l.nation, ...l.others].filter(Boolean).map((n) => (onOpen ? <button key={n.id} className="link name" onClick={() => onOpen(n.id)}>{n.nick}</button> : <b key={n.id}>{n.nick} </b>))} {l.detail}</p>
       <small className="muted">{timeText(l.at)}, {l.by}{l.reason && `, 이유: ${l.reason}`}</small>
     </li>
   ))}</ul>
 ) : <Empty>아직 한 일이 없어요.</Empty>);
 
-const TABS = [['home', '한눈에 보기'], ['send', '알림 보내기'], ['log', '기록']];
+const TABS = [['home', '한눈에 보기'], ['deals', '관계와 거래'], ['send', '알림 보내기'], ['log', '기록']];
 
 function Desk() {
   const [data, setData] = useState(null);
@@ -104,10 +105,14 @@ function Desk() {
   const [tab, setTab] = useState('home');
   const [open, setOpen] = useState(null); // 보고 있는 나라의 id
   const [d, setD] = useState(null);
+  const [deals, setDeals] = useState(null);
   const [done, setDone] = useState('');
 
   const load = useCallback(() => api('adminHome').then((r) => { setData(r); setError(''); }).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
+  // 볼 때마다 새로 불러온다. 그 사이에 게임에서 끝난 일이 있을 수 있다
+  const loadDeals = useCallback(() => { setDeals(null); api('adminDeals').then((r) => { setDeals(r); setError(''); }).catch((e) => setError(e.message)); }, []);
+  useEffect(() => { if (tab === 'deals') loadDeals(); }, [tab, loadDeals]);
   const show = (id) => {
     setOpen(id);
     setD(null);
@@ -121,6 +126,7 @@ function Desk() {
     setDone('');
     const r = await api(op, body);
     if (r.info) setD(r);
+    if (r.treaties) setDeals(r);
     setDone(said);
     load();
   };
@@ -136,6 +142,7 @@ function Desk() {
             <>
               <Tabs list={TABS} value={tab} onChange={setTab} />
               {tab === 'home' && <Home data={data} onOpen={show} />}
+              {tab === 'deals' && (deals ? <AdminDeals data={deals} act={act} onReload={loadDeals} /> : !error && <p className="muted">불러오는 중이에요.</p>)}
               {tab === 'send' && <Send data={data} act={act} />}
               {tab === 'log' && <Log data={data} onOpen={show} />}
             </>

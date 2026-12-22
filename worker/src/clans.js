@@ -13,7 +13,7 @@ const clanOf = (g, uid) => {
   const m = membership(g, uid);
   return m && g.one('SELECT * FROM clans WHERE id = ?', m.clan);
 };
-const membersOf = (g, id) => g.all('SELECT uid, joined_at FROM clan_members WHERE clan = ? ORDER BY joined_at, rowid', id);
+export const membersOf = (g, id) => g.all('SELECT uid, joined_at FROM clan_members WHERE clan = ? ORDER BY joined_at, rowid', id);
 const mustLead = (g, uid) => {
   g.named(uid);
   const c = clanOf(g, uid);
@@ -40,11 +40,16 @@ function newCode(g) {
   }
 }
 
-function clanCreate(g, uid, { name }, now) {
-  checkFree(g, uid, now);
+export function checkClanName(g, name) {
   name = String(name || '').trim();
   if (!/^[0-9A-Za-z가-힣_ ]{2,12}$/.test(name)) fail('클랜 이름은 한글, 영어, 숫자로 2~12자까지 쓸 수 있어요.');
   if (g.one('SELECT id FROM clans WHERE name = ?', name)) fail('이미 쓰는 클랜 이름이에요. 다른 이름을 골라 주세요.');
+  return name;
+}
+
+function clanCreate(g, uid, { name }, now) {
+  checkFree(g, uid, now);
+  name = checkClanName(g, name);
   g.run('INSERT INTO clans (name, code, hue, leader) VALUES (?, ?, ?, ?)', name, newCode(g), g.nation(uid).hue, uid);
   g.run('INSERT INTO clan_members (uid, clan, joined_at) VALUES (?, (SELECT id FROM clans WHERE name = ?), ?)', uid, name, now);
   g.run('DELETE FROM clan_requests WHERE uid = ?', uid);

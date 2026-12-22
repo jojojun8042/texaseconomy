@@ -4,7 +4,7 @@ import { fail, integer } from './game.js';
 import { DAY, HOUR } from '../../shared/time.js';
 import { weekGdp } from './ranking.js';
 
-const KINDS = { ally: '동맹', nap: '불가침', trade: '무역 협정' };
+export const KINDS = { ally: '동맹', nap: '불가침', trade: '무역 협정' };
 const ANSWER = 48 * HOUR;
 const MAX_ALLIES = 3;
 export const TRIBUTE = 0.1;

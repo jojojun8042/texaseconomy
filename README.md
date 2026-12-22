@@ -43,6 +43,7 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 
 - 나라 보기, 값과 땅 고치기, 알림 보내기, 이용 정지가 있어요. 한 일은 `admin_log` 표에 남아요.
 - 회수와 이용 정지, 기록에 나라를 남기는 것은 공지한 기간이 지나야 켜져요. 켜지는 날은 `worker/src/world.js`의 `LIMITS_FROM`, `NAMES_FROM`이고, 약관과 방침에 적은 날과 같은지 `worker/test/rules-dates.test.js`가 봐요.
+- "관계와 거래"에서는 조약, 전쟁, 속국, 항구, 클랜, 대출, 주식 주문을 보고 고쳐요. 규칙은 `worker/src/adminDeals.js`의 `DEALS`에 있어요. 누군가 손해 볼 수 있는 일(`hurts`)은 `Game`에 `dealsFrom`을 넣어야 켜지는데, 이용약관에 아직 적지 않아서 `world.js`에 넣지 않았어요. 넣으려면 약관을 먼저 고치고 30일 전에 공지해요.
 - 정지 중에 게임 기록을 지우면 `barred` 표에 회원 식별값과 끝나는 때만 남고, 끝나면 저절로 지워져요. 영구 정지는 지운 날부터 1년이에요.
 - 내 컴퓨터에서는 `npx wrangler dev --var DEV_AUTH:1 --var ADMIN_EMAILS:boss@dev.test`로 켜고 `http://localhost:5173/admin?dev=boss:boss@dev.test`를 열어요.
 
