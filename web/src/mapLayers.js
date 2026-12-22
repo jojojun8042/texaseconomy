@@ -22,8 +22,10 @@ export function addLayers(map, theme, picture) {
   add('held-fill', 'fill', 'held', { paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.55 } }, 'rail');
   add('held-line', 'line', 'held', { paint: { 'line-color': '#c0273a', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
   source('borders');
-  add('border-casing', 'line', 'borders', { filter: ['==', ['get', 'mine'], 1], layout: { 'line-cap': 'round' }, paint: { 'line-color': c.casing, 'line-width': zoom(6, 2, 11, 8) } }, 'road-name');
-  add('border-line', 'line', 'borders', { layout: { 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': zoom(6, 1.2, 11, ['case', ['==', ['get', 'mine'], 1], 4.5, 2.2]) } }, 'road-name');
+  const mine = ['==', ['get', 'mine'], 1];
+  const border = { 'line-cap': 'round', 'line-sort-key': ['get', 'mine'] }; // 맞닿은 곳에서는 내 나라 국경이 위에 온다
+  add('border-casing', 'line', 'borders', { layout: border, paint: { 'line-color': c.casing, 'line-width': zoom(6, 2, 11, ['case', mine, 8, 6]) } }, 'road-name');
+  add('border-line', 'line', 'borders', { layout: border, paint: { 'line-color': ['get', 'color'], 'line-width': zoom(6, 1.2, 11, ['case', mine, 4.5, 3]) } }, 'road-name');
   source('reach');
   add('reach-fill', 'fill', 'reach', { paint: { 'fill-color': c.reach, 'fill-opacity': ['+', 0.18, ['*', 0.5, ['get', 'k']]] } });
   source('allowed');
@@ -45,6 +47,15 @@ export function addLayers(map, theme, picture) {
   source('capitals');
   add('capital-dot', 'circle', 'capitals', { maxzoom: 11.5, paint: { 'circle-radius': ['case', ['==', ['get', 'mine'], 1], 8, 6], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } });
   add('capital-name', 'symbol', 'capitals', { minzoom: 6.5, layout: text(13, { 'text-field': ['get', 'nick'], 'text-offset': [0, -1.1], 'text-anchor': 'bottom' }), paint: ink });
+}
+
+// 지도에 그리는 창구. 밝은 화면과 어두운 화면이 바뀌면 지도를 새로 만드는데, 그때 닫은 옛 지도에 그리면 화면 전체가 멈추므로 버린다
+export function openMap(map) {
+  let open = true;
+  return {
+    set: (id, data) => { if (open) map.getSource(id).setData(data); },
+    close: () => { open = false; map.remove(); },
+  };
 }
 
 // 지도를 움직일 때 칸을 다시 그린다. makeGrid는 지금 화면에 보이는 칸들을 만든다

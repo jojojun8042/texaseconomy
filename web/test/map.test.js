@@ -1,7 +1,7 @@
 // 지도에 넣는 층이 지도 도구의 문법에 맞는지, 땅값 그림이 전국을 빠짐없이 덮는지 본다
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { latest, normalizePropertyExpression, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+import { featureFilter, latest, normalizePropertyExpression, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { createServer } from 'vite';
 import { cellToLatLng } from '../../shared/hex.js';
 import { landmarkFactor, REACH } from '../../shared/landmarks.js';
@@ -123,4 +123,78 @@ test('확대하는 도중에 단계를 넘으면 지도가 멈추기 전에 칸�
   assert.deepEqual(drawn.at(-1), { cells: 2 }, '멈추면 보이는 자리에 맞춰 다시 그린다');
   zoom = 9; on.moveend();
   assert.equal(drawn.at(-1), EMPTY);
+});
+
+const passes = (layer, type, properties) => !layer.filter || featureFilter(layer.filter, 'filter').filter({ zoom: 6 }, { type, properties });
+const drawnBy = (layer, source, type, properties) => layer['source-layer'] === source && passes(layer, type, properties);
+const hsl = (text) => { const { r, g, b } = paintAt({ type: 'line', paint: { 'line-color': ['get', 'color'] } }, 'line-color', 12, { color: text }); return [r, g, b].map((v) => v * 255); };
+
+test('멀리서 봐도 실제 다른 나라의 땅은 바다와 다른 색이다', async () => {
+  for (const theme of ['light', 'dark']) {
+    const style = await fullStyle(theme);
+    const price = style.layers.findIndex((l) => l.id === 'price');
+    const ground = rgb(style.layers[0].paint['background-color']);
+    // 땅값 그림보다 아래에서, 가장 멀리서부터 바다를 칠한다
+    const ocean = style.layers.find((l, i) => i < price && l.type === 'fill' && shownAt(l, 4.5) && drawnBy(l, 'water', 3, { class: 'ocean' }));
+    assert.ok(ocean, `${theme}: 바다를 칠하는 층이 없다`);
+    assert.ok(distance(ground, rgb(ocean.paint['fill-color'])) > 35, theme);
+  }
+});
+
+test('실제 나라의 국경선과 해안선을 멀리서도 그린다', async () => {
+  for (const theme of ['light', 'dark']) {
+    const style = await fullStyle(theme);
+    const ground = rgb(style.layers[0].paint['background-color']);
+    const lines = (source, type, properties) => style.layers.filter((l) => l.type === 'line' && shownAt(l, 4.5) && drawnBy(l, source, type, properties));
+    const [country] = lines('boundary', 2, { admin_level: 2, maritime: 0 });
+    const [coast] = lines('water', 3, { class: 'ocean' });
+    assert.ok(country, `${theme}: 국경선이 없다`);
+    assert.ok(coast, `${theme}: 해안선이 없다`);
+    for (const line of [country, coast]) assert.ok(distance(rgb(line.paint['line-color']), ground) > 70, `${theme} ${line.id}`);
+    assert.equal(lines('boundary', 2, { admin_level: 2, maritime: 1 }).length, 0, '바다 위의 경계는 그리지 않는다');
+    assert.equal(lines('water', 3, { class: 'lake' }).length, 0, '호수에는 해안선을 그리지 않는다');
+  }
+});
+
+test('게임 속 다른 나라의 국경은 어떤 나라 색에서도 땅 색에 묻히지 않는다', async () => {
+  const { borderColor, landColor, levelColors } = await vite.ssrLoadModule('/src/mapStyle.js');
+  for (const theme of ['light', 'dark']) {
+    const style = await fullStyle(theme);
+    const alpha = paintAt(layerOf(style, 'owned-fill'), 'fill-opacity', 12, { resting: 0 });
+    for (let hue = 20; hue <= 340; hue += 5) {
+      for (const color of levelColors(theme)) {
+        const inside = mix(hsl(landColor(hue, theme)), color, alpha);
+        const gap = distance(hsl(borderColor(hue, theme)), inside);
+        assert.ok(gap > 60, `${theme} ${hue}도: ${gap}`);
+      }
+    }
+  }
+});
+
+test('모든 나라의 국경에 받침 선이 있고, 내 나라 국경이 가장 굵고 맨 위에 온다', async () => {
+  const style = await fullStyle('light');
+  const [casing, line] = [layerOf(style, 'border-casing'), layerOf(style, 'border-line')];
+  assert.ok(passes(casing, 2, { mine: 0 }), '다른 나라에도 받침 선이 있어야 한다');
+  for (const zoom of [6, 9, 11, 14]) {
+    const at = (layer, mine) => paintAt(layer, 'line-width', zoom, { mine });
+    assert.ok(at(casing, 0) > at(line, 0) && at(casing, 1) > at(line, 1), `${zoom}단계: 받침 선이 더 넓어야 보인다`);
+    if (zoom > 6) assert.ok(at(line, 1) > at(line, 0), `${zoom}단계: 내 나라가 더 굵어야 한다`);
+  }
+  assert.ok(paintAt(line, 'line-width', 11, { mine: 0 }) >= 3);
+  for (const layer of [casing, line]) assert.deepEqual(layer.layout['line-sort-key'], ['get', 'mine'], layer.id);
+});
+
+test('지도를 닫은 뒤에 늦게 온 그리기 요청은 버린다', async () => {
+  const { openMap } = await vite.ssrLoadModule('/src/mapLayers.js');
+  const drawn = [];
+  let style = {};
+  // 진짜 지도 도구처럼, 닫은 지도에 물어보면 에러가 난다
+  const map = { getSource: (id) => { if (!style) throw new TypeError('닫힌 지도'); return { setData: (d) => drawn.push([id, d]) }; }, remove: () => { style = undefined; } };
+  const view = openMap(map);
+  view.set('owned', 1);
+  assert.deepEqual(drawn, [['owned', 1]]);
+  view.close();
+  assert.equal(style, undefined, '지도를 치운다');
+  view.set('owned', 2);
+  assert.equal(drawn.length, 1);
 });

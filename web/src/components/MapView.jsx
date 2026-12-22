@@ -5,8 +5,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { cellBorders, cellToBoundary, cellToLatLng, gridDisk, gridDistance, latLngToCell } from '../../../shared/hex.js';
 import { LANDMARKS, landmarkFactor, REACH } from '../../../shared/landmarks.js';
-import { addLayers, EMPTY, watchGrid } from '../mapLayers.js';
-import { addIcons, baseStyle, levelColors, markIcon } from '../mapStyle.js';
+import { addLayers, EMPTY, openMap, watchGrid } from '../mapLayers.js';
+import { addIcons, baseStyle, borderColor, landColor, levelColors, markIcon } from '../mapStyle.js';
 import { priceImage } from '../priceImage.js';
 import { useDark } from '../util.js';
 
@@ -65,13 +65,14 @@ export default function MapView({ land, world, uid, selected, reach, pick, onSel
       setBroken(true);
       return undefined;
     }
+    const shown = openMap(map);
     let alive = true;
     const start = async () => {
       await addIcons(map);
       if (!alive) return;
       addLayers(map, theme, priceImage(land, colors));
       watchGrid(map, () => visibleGrid(map, land, colors));
-      setReady(map);
+      setReady(shown);
     };
     if (live) {
       map.touchZoomRotate.disableRotation();
@@ -85,14 +86,14 @@ export default function MapView({ land, world, uid, selected, reach, pick, onSel
       alive = false;
       setReady(null);
       view.current = { center: map.getCenter(), zoom: map.getZoom() }; // 밝은 화면과 어두운 화면을 바꿔도 보던 자리를 지킨다
-      map.remove();
+      shown.close();
     };
   }, [land, theme, live, mapRef]);
 
   useEffect(() => {
     if (!ready || !world) return;
-    const set = (id, features) => ready.getSource(id).setData(collection(features));
-    const colorOf = (u) => (world.owners[u] ? `hsl(${world.owners[u].hue}, 62%, ${theme === 'dark' ? 58 : 44}%)` : '#888888');
+    const set = (id, features) => ready.set(id, collection(features));
+    const colorOf = (u, paint = landColor) => (world.owners[u] ? paint(world.owners[u].hue, theme) : '#888888');
     const groups = new Map();
     const things = [];
     const mineCells = new Set();
@@ -106,24 +107,24 @@ export default function MapView({ land, world, uid, selected, reach, pick, onSel
     }
     set('owned', world.cells.map(([cell, owner]) => hex(cell, { color: colorOf(owner), resting: world.owners[owner]?.resting ? 1 : 0 })));
     set('held', world.cells.filter((c) => c[7]).map((c) => hex(c[0], { color: colorOf(c[7]) })));
-    set('borders', [...groups].map(([owner, cells]) => ({ type: 'Feature', properties: { color: colorOf(owner), mine: owner === uid ? 1 : 0 }, geometry: { type: 'MultiLineString', coordinates: cellBorders(cells) } })));
+    set('borders', [...groups].map(([owner, cells]) => ({ type: 'Feature', properties: { color: colorOf(owner, owner === uid ? landColor : borderColor), mine: owner === uid ? 1 : 0 }, geometry: { type: 'MultiLineString', coordinates: cellBorders(cells) } })));
     set('capitals', Object.entries(world.owners).map(([u, o]) => point(o.capital, { color: colorOf(u), nick: o.nick, mine: u === uid ? 1 : 0 })));
     set('things', things);
     set('marks', LANDMARKS.map((l) => { const mine = mineCells.has(l.cell); return point(l.cell, { name: l.name, mine: mine ? 1 : 0, icon: `${mine ? 'mine' : 'mark'}-${markIcon(l)}` }); }));
   }, [ready, world, uid, theme]);
 
   useEffect(() => {
-    if (ready) ready.getSource('selected').setData(selected ? hexes([selected]) : EMPTY);
+    if (ready) ready.set('selected', selected ? hexes([selected]) : EMPTY);
   }, [ready, selected]);
 
   useEffect(() => {
-    if (ready) ready.getSource('reach').setData(reach ? collection(gridDisk(reach.cell, REACH).map((c) => hex(c, { k: landmarkFactor(gridDistance(c, reach.cell)) }))) : EMPTY);
+    if (ready) ready.set('reach', reach ? collection(gridDisk(reach.cell, REACH).map((c) => hex(c, { k: landmarkFactor(gridDistance(c, reach.cell)) }))) : EMPTY);
   }, [ready, reach]);
 
   useEffect(() => {
     if (!ready) return;
-    ready.getSource('allowed').setData(pick?.allowed ? hexes([...pick.allowed]) : EMPTY);
-    ready.getSource('chosen').setData(pick ? hexes(pick.chosen) : EMPTY);
+    ready.set('allowed', pick?.allowed ? hexes([...pick.allowed]) : EMPTY);
+    ready.set('chosen', pick ? hexes(pick.chosen) : EMPTY);
   }, [ready, pick]);
 
   return <div className="map" ref={box}>{broken && <p className="map-off">이 기기에서는 지도를 그릴 수 없어요. 브라우저 설정에서 그래픽 가속을 켜거나 다른 브라우저로 열어 주세요.</p>}</div>;
