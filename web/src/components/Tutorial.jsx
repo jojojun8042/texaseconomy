@@ -1,7 +1,7 @@
 // 튜토리얼 안내. 눌러야 할 곳만 밝게 두고 나머지는 어둡게 가리고 막는다. 순서와 규칙은 tutorial.js에 있다
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cellToBoundary } from '../../../shared/hex.js';
-import { find, mayPress, targetsOf } from '../tutorial.js';
+import { cardOf, find, mayPress, targetsOf } from '../tutorial.js';
 import { flyTo } from './MapView.jsx';
 
 const PAD = 6;
@@ -16,7 +16,7 @@ function cellBox(map, cell) {
   return { x: at.x + x, y: at.y + y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
-export default function Tutorial({ step, text, note, mapRef, onNext, onCell }) {
+export default function Tutorial({ step, started, note, mapRef, onNext, onCell }) {
   const [hole, setHole] = useState(null);
   const target = useRef(null); // 지금 누를 수 있는 요소
 
@@ -71,6 +71,7 @@ export default function Tutorial({ step, text, note, mapRef, onNext, onCell }) {
   }); // 단계가 바뀔 때마다 새 onNext를 쓴다
 
   const low = hole && hole.top + hole.height / 2 < window.innerHeight / 2; // 누를 곳을 가리지 않게 반대쪽에 띄운다
+  const { text, button } = cardOf(step, started);
   const noMap = step.cell && !hole; // 지도를 그릴 수 없는 기기에서는 버튼으로 칸을 고른다
   return (
     <div className="tut">
@@ -78,7 +79,7 @@ export default function Tutorial({ step, text, note, mapRef, onNext, onCell }) {
       <div className={`tut-card ${low ? 'low' : ''}`} role="dialog" aria-label="튜토리얼" aria-live="polite">
         {note && <p className="muted small">{note}</p>}
         <p>{text}</p>
-        {step.button && <button className="btn solid" onClick={onNext}>{step.button}</button>}
+        {button && <button className="btn solid" onClick={onNext}>{button}</button>}
         {noMap && <button className="btn solid" onClick={() => onCell(step.cell)}>노란 칸 고르기</button>}
       </div>
     </div>

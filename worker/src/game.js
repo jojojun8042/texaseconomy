@@ -34,8 +34,10 @@ export class Game {
   constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity }, now) {
     Object.assign(this, { sql, atomic, land, rand, verifyFrom });
     exec(SCHEMA);
-    // 항구가 생기기 전에 만든 표에는 칸이 없어서 더한다
-    if (!this.all('PRAGMA table_info(cells)').some((c) => c.name === 'ports')) exec('ALTER TABLE cells ADD COLUMN ports INTEGER NOT NULL DEFAULT 0');
+    // 항구와 튜토리얼 표시가 생기기 전에 만든 표에는 그 칸이 없어서 더한다
+    for (const [table, column] of [['cells', 'ports'], ['nations', 'tutorial_done']]) {
+      if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+    }
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
   }
 

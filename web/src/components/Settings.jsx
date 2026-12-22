@@ -25,7 +25,7 @@ export default function Settings() {
           : <button className="btn" onClick={app.install}>앱으로 설치하기</button>}
         {app.guide && !app.installed && <ol className="steps" role="status">{app.guide.map((t) => <li key={t}>{t}</li>)}</ol>}
       </Section>
-      <Section title="게임 방법" side={<button className="link" onClick={startTutorial}>튜토리얼 보기</button>}><Help /></Section>
+      <Section title="게임 방법" side={<button className="link" onClick={startTutorial}>튜토리얼 다시 보기</button>}><Help /></Section>
       <Section title="계정">
         {auth && <button className="btn" onClick={() => signOut(auth)}>로그아웃</button>}
         <details>

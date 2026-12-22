@@ -189,7 +189,7 @@ function me(g, uid, _, now) {
       id: uid, nick: n.nick, hue: n.hue, joinedAt: n.joined_at, capital: n.capital, capitalMovedAt: n.capital_moved_at, protectedUntil: n.protected_until, restart: !!n.restart,
       pop: round(n.pop, 1), capacity: capacity(g, uid), soldiers: n.soldiers, treasury: round(n.treasury), deposit: round(n.deposit), cpi: round(n.cpi, 1),
       indices: Object.fromEntries(INDICES.map((k) => [k, round(ix[k], 1)])), policy: JSON.parse(n.policy), printed: n.printed_day === day,
-      credit: n.credit, goodLoans: n.good_loans, weekGdp: round(weekGdp(g, uid)), studyMs: n.study_ms, lastSync: n.last_sync, seenAlert: n.seen_alert,
+      credit: n.credit, goodLoans: n.good_loans, weekGdp: round(weekGdp(g, uid)), studyMs: n.study_ms, lastSync: n.last_sync, seenAlert: n.seen_alert, tutorialDone: !!n.tutorial_done,
       report: n.report ? JSON.parse(n.report) : null, forecast: n.capital ? forecast(g, n, now) : null,
     },
     cells: cells.map((c) => ({ cell: c.cell, farms: c.farms, factories: c.factories, houses: c.houses, forts: c.forts, ports: c.ports, sale: c.sale, pledged: c.pledged, occupier: c.occupier })),
@@ -207,6 +207,12 @@ function seenAlerts(g, uid, { id }) {
   g.run('UPDATE nations SET seen_alert = MAX(seen_alert, ?) WHERE uid = ?', Math.min(integer(id, '알림 번호', 0, 1e12), max), uid);
 }
 
+// 튜토리얼을 끝까지 봤다. 그 뒤로는 저절로 뜨지 않는다
+function tutorialDone(g, uid) {
+  g.named(uid);
+  g.run('UPDATE nations SET tutorial_done = 1 WHERE uid = ?', uid);
+}
+
 function deleteAccount(g, uid, _, now) {
   if (!g.nation(uid)) return { ok: true };
   for (const w of g.all("SELECT * FROM wars WHERE state != 'over' AND (a = ? OR b = ?)", uid, uid)) endWar(g, w, 'gone', null, now);
@@ -222,4 +228,4 @@ function deleteAccount(g, uid, _, now) {
   return { ok: true };
 }
 
-export const ops = { register, rename, capital, moveCapital, policy, preview, print, soldiers, study, sync, me, seenAlerts, deleteAccount };
+export const ops = { register, rename, capital, moveCapital, policy, preview, print, soldiers, study, sync, me, seenAlerts, tutorialDone, deleteAccount };
