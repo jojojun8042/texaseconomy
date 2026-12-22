@@ -4,14 +4,14 @@ import { SHAPES } from './components/Icon.jsx';
 import { LEVELS, levelPrice } from '../../shared/land.js';
 
 export const PALETTE = {
-  light: { sea: '#b9d7e4', land: '#dfe6e6', grid: '#4b5f6b', road: '#ffffff', roadLine: '#a9b4b5', main: '#fff6cf', mainLine: '#bfa24a', rail: '#7d8a90', border: '#5d6f78', text: '#1c2b36', subtext: '#465864', station: '#1d5f94', halo: '#ffffff', select: '#101d27', casing: '#ffffff' },
-  dark: { sea: '#122733', land: '#1b2429', grid: '#9db0ba', road: '#4b5a62', roadLine: '#141c21', main: '#6d6640', mainLine: '#141c21', rail: '#7b8a92', border: '#8197a2', text: '#e9f0f3', subtext: '#b5c3ca', station: '#8cc7f5', halo: '#10191e', select: '#ffffff', casing: '#0d151a' },
+  light: { sea: '#b9d7e4', land: '#dfe6e6', grid: '#1c2b36', reach: '#0b5cad', road: '#ffffff', roadLine: '#a9b4b5', main: '#fff6cf', mainLine: '#bfa24a', rail: '#7d8a90', border: '#5d6f78', text: '#1c2b36', subtext: '#465864', station: '#1d5f94', halo: '#ffffff', select: '#101d27', casing: '#ffffff' },
+  dark: { sea: '#122733', land: '#1b2429', grid: '#dfe9ee', reach: '#5cc0ff', road: '#4b5a62', roadLine: '#141c21', main: '#6d6640', mainLine: '#141c21', rail: '#7b8a92', border: '#8197a2', text: '#e9f0f3', subtext: '#b5c3ca', station: '#8cc7f5', halo: '#10191e', select: '#ffffff', casing: '#0d151a' },
 };
 
-// 땅값 색띠. 왼쪽이 50 TD, 오른쪽이 5,000 TD
+// 땅값 색띠. 왼쪽이 50 TD, 오른쪽이 5,000 TD. 위에 얹는 칸 선과 효과 범위가 잘 보이도록 흐린 색을 쓴다
 const RAMP = {
-  light: ['#e9efd0', '#cfe0a4', '#f2d27a', '#e59a55', '#bf5558', '#742c5c'],
-  dark: ['#26352f', '#3d5340', '#7a6a34', '#a5633a', '#b84a5c', '#d46fa6'],
+  light: ['#f0f4de', '#dde9bf', '#f6e0a2', '#edb888', '#d2888a', '#9e6b8d'],
+  dark: ['#23302d', '#334539', '#5e5531', '#7c5035', '#893f4d', '#9d5981'],
 };
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 export const levelColors = (theme) => Array.from({ length: LEVELS }, (_, level) => {

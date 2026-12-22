@@ -1,7 +1,7 @@
 // 배경 지도 위에 얹는 게임 층: 땅값, 칸, 나라 색, 테두리, 랜드마크, 건물
 import { PALETTE } from './mapStyle.js';
 
-export const GRID_ZOOM = 10.5; // 이보다 확대하면 칸을 하나씩 그린다
+export const GRID_ZOOM = 10; // 이보다 확대하면 칸을 하나씩 그린다
 export const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export function addLayers(map, theme, picture) {
@@ -11,10 +11,11 @@ export function addLayers(map, theme, picture) {
   const zoom = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
 
   map.addSource('price', { type: 'image', ...picture });
-  add('price', 'raster', 'price', { maxzoom: GRID_ZOOM, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, 'water');
+  // 칸을 그린 뒤에도 바탕에 남겨 둔다. 끄면 칸을 새로 만드는 동안 땅이 바다색으로 비어 보인다
+  add('price', 'raster', 'price', { paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, 'water');
   source('grid');
   add('grid-fill', 'fill', 'grid', { minzoom: GRID_ZOOM, paint: { 'fill-color': ['get', 'color'], 'fill-antialias': false } }, 'water');
-  add('grid-line', 'line', 'grid', { minzoom: GRID_ZOOM, paint: { 'line-color': c.grid, 'line-width': 0.7, 'line-opacity': 0.45 } }, 'road-name');
+  add('grid-line', 'line', 'grid', { minzoom: GRID_ZOOM, paint: { 'line-color': c.grid, 'line-width': zoom(10, 0.6, 12, 1.2), 'line-opacity': zoom(10, 0.4, 11.5, 0.7) } }, 'road-name');
   source('owned');
   add('owned-fill', 'fill', 'owned', { paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['==', ['get', 'resting'], 1], 0.35, 0.72] } }, 'rail');
   source('held');
@@ -24,7 +25,7 @@ export function addLayers(map, theme, picture) {
   add('border-casing', 'line', 'borders', { filter: ['==', ['get', 'mine'], 1], layout: { 'line-cap': 'round' }, paint: { 'line-color': c.casing, 'line-width': zoom(6, 2, 11, 8) } }, 'road-name');
   add('border-line', 'line', 'borders', { layout: { 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': zoom(6, 1.2, 11, ['case', ['==', ['get', 'mine'], 1], 4.5, 2.2]) } }, 'road-name');
   source('reach');
-  add('reach-fill', 'fill', 'reach', { paint: { 'fill-color': '#1d6f8f', 'fill-opacity': ['*', 0.6, ['get', 'k']] } });
+  add('reach-fill', 'fill', 'reach', { paint: { 'fill-color': c.reach, 'fill-opacity': ['+', 0.18, ['*', 0.5, ['get', 'k']]] } });
   source('allowed');
   add('allowed-fill', 'fill', 'allowed', { paint: { 'fill-color': '#ffd24a', 'fill-opacity': 0.45 } });
   add('allowed-line', 'line', 'allowed', { paint: { 'line-color': '#a87800', 'line-width': 1.6 } });
@@ -44,4 +45,13 @@ export function addLayers(map, theme, picture) {
   source('capitals');
   add('capital-dot', 'circle', 'capitals', { maxzoom: 11.5, paint: { 'circle-radius': ['case', ['==', ['get', 'mine'], 1], 8, 6], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } });
   add('capital-name', 'symbol', 'capitals', { minzoom: 6.5, layout: text(13, { 'text-field': ['get', 'nick'], 'text-offset': [0, -1.1], 'text-anchor': 'bottom' }), paint: ink });
+}
+
+// 지도를 움직일 때 칸을 다시 그린다. makeGrid는 지금 화면에 보이는 칸들을 만든다
+export function watchGrid(map, makeGrid) {
+  let grid = null;
+  const draw = () => { const next = map.getZoom() < GRID_ZOOM ? EMPTY : makeGrid(); if (next !== grid) map.getSource('grid').setData((grid = next)); };
+  draw();
+  map.on('moveend', draw);
+  map.on('zoom', () => { if (grid === EMPTY) draw(); }); // 확대하는 도중에도 단계를 넘으면 바로 보여 준다
 }

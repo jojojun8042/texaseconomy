@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { cellBorders, cellToBoundary, cellToLatLng, gridDisk, gridDistance, latLngToCell } from '../../../shared/hex.js';
 import { LANDMARKS, landmarkFactor, REACH } from '../../../shared/landmarks.js';
-import { addLayers, EMPTY, GRID_ZOOM } from '../mapLayers.js';
+import { addLayers, EMPTY, watchGrid } from '../mapLayers.js';
 import { addIcons, baseStyle, levelColors, markIcon } from '../mapStyle.js';
 import { priceImage } from '../priceImage.js';
 import { useDark } from '../util.js';
@@ -20,7 +20,6 @@ const hexes = (cells) => collection(cells.map((c) => hex(c)));
 
 // 화면에 보이는 칸들과 땅값 색
 function visibleGrid(map, land, colors) {
-  if (map.getZoom() < GRID_ZOOM) return EMPTY;
   const b = map.getBounds();
   const at = (lat, lng) => latLngToCell(lat, lng).split('_').map(Number);
   const [q0, bottom] = at(b.getSouth(), b.getWest());
@@ -67,14 +66,11 @@ export default function MapView({ land, world, uid, selected, reach, pick, onSel
       return undefined;
     }
     let alive = true;
-    let grid = null;
-    const drawGrid = () => { const next = visibleGrid(map, land, colors); if (next !== grid) map.getSource('grid').setData((grid = next)); };
     const start = async () => {
       await addIcons(map);
       if (!alive) return;
       addLayers(map, theme, priceImage(land, colors));
-      drawGrid();
-      map.on('moveend', drawGrid);
+      watchGrid(map, () => visibleGrid(map, land, colors));
       setReady(map);
     };
     if (live) {
