@@ -1,6 +1,7 @@
 // 나라: 알림, 지수, 다음 정산 예상, GDP, 군대, 공부
 import { useEffect, useState } from 'react';
 import { useGame } from '../game.js';
+import { balanceText, changeText } from '../money.js';
 import { ago, amount, count, dayText, duration, percent, signed, td, timeText, unseen } from '../util.js';
 import { CRISIS, INDEX_NAMES, INDICES, popChange, WARN } from '../../../shared/indices.js';
 import { MAX_CONSCRIPT, SOLDIER_UPKEEP } from '../../../shared/war.js';
@@ -124,7 +125,7 @@ function Records() {
         {me.badges.length ? <ul className="chips">{me.badges.map((b, i) => <li key={i}>{b.label}</li>)}</ul> : <Empty>주간 순위 1위나 월간 순위 3위 안에 들면 배지를 받아요.</Empty>}
       </Section>
       <Section title="국고 내역">
-        <ul className="list">{me.ledger.map((l, i) => <li key={i} className="ledger"><span>{l.reason}<small>{timeText(l.at)}</small></span><b className={l.delta < 0 ? 'bad' : 'good'}>{signed(l.delta)}<small>{amount(l.balance)}</small></b></li>)}</ul>
+        <ul className="list">{me.ledger.map((l, i) => <li key={i} className="ledger"><span>{l.reason}<small>{timeText(l.at)}</small></span><b className={l.delta < 0 ? 'bad' : 'good'}>{changeText(l.delta)}<small>{balanceText(l.balance)}</small></b></li>)}</ul>
       </Section>
     </>
   );

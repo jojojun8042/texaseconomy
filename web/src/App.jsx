@@ -7,6 +7,7 @@ import { INDEX_NAMES, INDICES } from '../../shared/indices.js';
 import { api } from './api.js';
 import { auth, DEV_UID } from './firebase.js';
 import { Game } from './game.js';
+import { syncText } from './money.js';
 import { amount, cellTitle, shortCount, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
 import MapView, { flyTo } from './components/MapView.jsx';
@@ -89,8 +90,8 @@ function Play({ land }) {
     try {
       const r = await api('sync');
       takeMe(r);
-      if (r.synced.td > 0) toast(`공부한 만큼 ${amount(r.synced.td)} TD가 들어왔어요.`);
-      else if (quiet !== true) toast(r.synced.missedMs > 0 ? '타이머로 확인되지 않은 공부 시간은 빼고 가져왔어요.' : '새로 들어온 공부 기록이 없어요.');
+      const text = syncText(r.synced, quiet === true);
+      if (text) toast(text);
     } catch (e) {
       if (quiet !== true) toast(e.message, true);
     } finally {

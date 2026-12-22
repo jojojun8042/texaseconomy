@@ -75,6 +75,18 @@ test('전쟁, 대출, 조약, 주식, 클랜이 다 있는 나라의 모든 화�
   assert.equal(g.now > kst('2026-12-22T00:00:00') + 8 * DAY, true);
 });
 
+test('국고 내역은 소수점 아래 없이 보이고, 저장된 돈은 그대로다', async () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  g.pay('a', 1.67, '공부 1분', g.now);
+  g.pay('a', -0.5, '유지비', g.now);
+  const html = await draw('Nation', view(g, 'a'), { first: 'records' });
+  assert.match(html, />\+1<small>1,001</);
+  assert.match(html, />1 TD 미만<small>1,001</);
+  assert.doesNotMatch(html, /\d\.\d/);
+  assert.equal(g.nation('a').treasury.toFixed(2), '1001.17');
+});
+
 test('설정 화면에 앱 설치 버튼이 있고, 앱으로 열면 버튼 대신 안내가 나온다', async () => {
   const g = newGame();
   join(g, 'a', HOME);
