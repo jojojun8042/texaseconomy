@@ -38,6 +38,19 @@ test('첫 페이지가 앱 정보와 아이폰 아이콘을 가리키고 설치 
   assert.equal(window.__install, null);
 });
 
+// 카카오톡 같은 앱은 이 줄들을 읽어서 링크 미리보기를 만든다. 그림 주소는 https부터 다 적어야 한다
+test('링크를 보내면 뜨는 그림이 있고 적힌 크기 그대로다', () => {
+  const html = read('index.html');
+  const meta = (name) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`))?.[1];
+  const image = meta('og:image');
+  assert.ok(image, 'og:image');
+  const { origin, pathname } = new URL(image);
+  assert.equal(origin, 'https://economy.texaschess.kr');
+  assert.equal(pngSize(`public${pathname}`), `${meta('og:image:width')}x${meta('og:image:height')}`);
+  assert.ok(meta('og:image:alt'));
+  assert.equal(meta('twitter:card'), 'summary_large_image');
+});
+
 // 서비스 워커를 가짜 브라우저에서 돌린다. caches는 일부러 주지 않아서, 무엇이든 저장하려 하면 시험이 실패한다
 function worker(fetch) {
   const on = {};
