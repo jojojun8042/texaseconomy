@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../game.js';
 import { api } from '../api.js';
-import { cellTitle, dayText, percent, td, timeLeft } from '../util.js';
-import { BUILDINGS } from '../../../shared/economy.js';
+import { builtText, cellTitle, dayText, percent, td, timeLeft } from '../util.js';
+import { BUILDINGS, dailyUpkeep } from '../../../shared/economy.js';
 import { cellBonus, effectText, landmarkFactor, landmarksNear } from '../../../shared/landmarks.js';
 import { DEMOLISH_BACK, MAX_BUILDINGS, SALE_MAX, SALE_MIN, SELL_BACK } from '../../../shared/market.js';
 import { PORT_REACH } from '../../../shared/port.js';
@@ -50,14 +50,14 @@ export function Mine({ info, row }) {
         {kinds.length > 0 && (
           <ul className="builds">{kinds.map(([k, b]) => (
             <li key={k}>
-              <Icon name={k} /><span><b>{b.name}{row[FIELD[k]] > 0 && ` ${row[FIELD[k]]}개`}</b><small>{WHAT[k]}</small></span>
+              <Icon name={k} /><span><b>{b.name}{row[FIELD[k]] > 0 && ` ${row[FIELD[k]]}개`}</b><small>{WHAT[k]} <em>하루 유지비 {td(dailyUpkeep(k))}</em></small></span>
               {row[FIELD[k]] > 0 && <AskButton className="btn mini-btn" ask={`${josa(b.name, '을', '를')} 허물면 ${td(b.cost * DEMOLISH_BACK)}를 돌려받아요.`} onYes={() => act('demolish', { cell, kind: k }, { done: `${b.name} 하나를 허물었어요.` })}>허물기</AskButton>}
-              <button className="btn mini-btn" disabled={used >= MAX_BUILDINGS || me.nation.treasury < b.cost || ((k === 'fort' || k === 'port') && row[FIELD[k]] > 0)} onClick={() => act('build', { cell, kind: k }, { done: `${b.name} 하나를 지었어요.` })}>{b.cost} TD에 짓기</button>
+              <button className="btn mini-btn" disabled={used >= MAX_BUILDINGS || me.nation.treasury < b.cost || ((k === 'fort' || k === 'port') && row[FIELD[k]] > 0)} onClick={() => act('build', { cell, kind: k }, { done: builtText(k) })}>{b.cost} TD에 짓기</button>
             </li>
           ))}</ul>
         )}
         {row.ports > 0 && <SeaButton />}
-        <p className="muted small">건물은 매일 지은 값의 1%가 유지비로 들어요.</p>
+        <p className="muted small">유지비는 매일 새벽 5시 정산 때 국고에서 나가요.</p>
       </Section>
       {isCapital ? <p className="muted">수도 칸은 팔거나 담보로 맡길 수 없어요.</p> : row.pledged ? <p className="banner warn">대출 담보로 잡힌 칸이라 갚을 때까지 팔 수 없어요.</p> : (
         <Section title="팔기">

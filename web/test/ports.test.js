@@ -69,6 +69,14 @@ test('항구는 바닷가 칸에서만 짓기 목록에 나온다', async () => 
   assert.match(await draw('Cell', 'Mine', g, 'b', cellProps(g, 'b', EAST)), /배로 갈 수 있는 곳 보기/);
 });
 
+test('건물마다 짓기 전에 하루 유지비가 보인다', async () => {
+  const g = nations();
+  const upkeeps = (html) => [...html.matchAll(/<b>([^<]+)<\/b><small>.*?하루 유지비 ([^<]+)</g)].map((m) => [m[1], m[2]]);
+  const html = await draw('Cell', 'Mine', g, 'b', cellProps(g, 'b', EAST));
+  assert.deepEqual(upkeeps(html), [['농장', '2 TD'], ['공장', '5 TD'], ['주택', '3 TD'], ['요새', '4 TD'], ['항구', '4 TD']]);
+  assert.match(html, /유지비는 매일 새벽 5시 정산 때 국고에서 나가요/);
+});
+
 test('빈 칸은 왜 못 사는지, 배로 건너가는 칸인지 알려 준다', async () => {
   const g = nations();
   const buy = (uid, cell) => draw('Cell', 'Buy', g, uid, { info: g.do(uid, 'cell', { cell }) });

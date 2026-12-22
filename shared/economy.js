@@ -9,6 +9,7 @@ export const BUILDINGS = {
   port: { name: '항구', cost: 400 },
 };
 export const UPKEEP = 0.01; // 매일 짓는 값의 1%
+export const dailyUpkeep = (kind) => BUILDINGS[kind].cost * UPKEEP; // 건물 하나의 하루 유지비
 export const DEPOSIT_RATE = 0.005;
 export const DEPOSIT_CAP = 10000; // 이자를 받는 예금의 한도
 export const START_MONEY = 1000;

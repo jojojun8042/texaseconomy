@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cellToLatLng, gridDistance } from '../../shared/hex.js';
+import { BUILDINGS, dailyUpkeep } from '../../shared/economy.js';
 
 export const count = (n) => Math.floor(Number(n) || 0).toLocaleString('ko-KR');
 export function amount(n) {
@@ -8,6 +9,7 @@ export function amount(n) {
   return (v || 0).toLocaleString('ko-KR', { maximumFractionDigits: digits });
 }
 export const td = (n) => `${amount(n)} TD`;
+export const builtText = (kind) => `${BUILDINGS[kind].name} 하나를 지었어요. 유지비는 하루 ${td(dailyUpkeep(kind))}예요.`;
 export const signed = (n) => `${n > 0 ? '+' : ''}${amount(n)}`;
 export const percent = (r, digits = 1) => `${(r * 100).toFixed(digits).replace(/\.0+$/, '')}%`;
 export function shortCount(n) {

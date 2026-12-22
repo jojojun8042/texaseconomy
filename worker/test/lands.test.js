@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { HOME, fails, give, join, land, newGame, step } from './helper.js';
 import { latLngToCell, gridDisk } from '../../shared/hex.js';
 import { LANDMARKS } from '../../shared/landmarks.js';
+import { dailyUpkeep } from '../../shared/economy.js';
 
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
 const base = (c) => land.basePrice(c);
@@ -80,6 +81,19 @@ test('건물은 한 칸에 3개, 요새는 1개, 랜드마크 칸에는 못 짓�
   near(g.nation('a').treasury, 10000 - 300 - 400 - 200 + 90);
   give(g, 'a', LANDMARKS[0].cell);
   fails(() => g.do('a', 'build', { cell: LANDMARKS[0].cell, kind: 'farm' }), /랜드마크/);
+});
+
+test('알려 준 유지비만큼 새벽 5시 정산 때 국고에서 나간다', () => {
+  for (const kind of ['farm', 'factory', 'house', 'fort']) {
+    const g = newGame();
+    join(g, 'a', HOME);
+    g.do('a', 'build', { cell: HOME, kind });
+    const before = g.nation('a').treasury;
+    g.nextDay();
+    const { money } = JSON.parse(g.nation('a').report);
+    near(money.upkeep, dailyUpkeep(kind));
+    near(g.nation('a').treasury - before, money.tax + money.facility + money.tourism - money.upkeep - money.army - money.budget, 0.05);
+  }
 });
 
 test('교육이 15 미만이면 새 건물을 못 짓는다', () => {

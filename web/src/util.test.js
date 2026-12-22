@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, amount, cellTitle, dateText, shortCount, timeLeft, unseen } from './util.js';
+import { ago, amount, builtText, cellTitle, dateText, shortCount, timeLeft, unseen } from './util.js';
 
 test('돈은 천 단위로 끊고 소수는 둘째 자리까지', () => {
   assert.equal(amount(1234.5), '1,234.5');
@@ -39,4 +39,9 @@ test('숫자가 크면 줄여 적는다', () => {
   assert.equal(shortCount(9999), '9,999');
   assert.equal(shortCount(12345), '1.2만');
   assert.equal(shortCount(120000), '12만');
+});
+
+test('건물을 지으면 하루 유지비도 함께 알려 준다', () => {
+  assert.equal(builtText('farm'), '농장 하나를 지었어요. 유지비는 하루 2 TD예요.');
+  assert.equal(builtText('factory'), '공장 하나를 지었어요. 유지비는 하루 5 TD예요.');
 });

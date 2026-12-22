@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { START_INDICES } from './indices.js';
-import { dailyMoney, facilityIncome, gdpOf, nextCpi, printMoney, softBonus, tourismIncome, cleanPolicy, DEFAULT_POLICY } from './economy.js';
+import { BUILDINGS, dailyMoney, dailyUpkeep, facilityIncome, gdpOf, nextCpi, printMoney, softBonus, tourismIncome, cleanPolicy, DEFAULT_POLICY } from './economy.js';
 
 const base = (over = {}) => ({ pop: 500, soldiers: 0, indices: { ...START_INDICES }, taxes: { income: 20, corp: 15, vat: 10, tariff: 5 }, taxBoost: 0, ...over });
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
@@ -80,4 +80,8 @@ test('설정값은 정해진 범위 안에서만 받는다', () => {
     assert.equal(cleanPolicy(q), null, path);
   }
   assert.equal(cleanPolicy(null), null);
+});
+
+test('건물의 하루 유지비는 짓는 값의 1%다', () => {
+  assert.deepEqual(Object.keys(BUILDINGS).map((k) => [k, dailyUpkeep(k)]), [['farm', 2], ['factory', 5], ['house', 3], ['fort', 4], ['port', 4]]);
 });
