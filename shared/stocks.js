@@ -1,22 +1,12 @@
-// 실제 주식 32종목(기획서 5장). 시세는 구글 시트를 CSV로 받아서 읽는다.
-import { HOUR, MINUTE } from './time.js';
+// 실제 한국 주식 16종목(기획서 5장). 가격은 공공데이터포털의 전날 종가를 하루에 한 번 받는다.
+import { DAY, HOUR, MINUTE } from './time.js';
 
-const KR = [
-  ['KRX:005930', '삼성전자'], ['KRX:000660', 'SK하이닉스'], ['KRX:373220', 'LG에너지솔루션'], ['KRX:207940', '삼성바이오로직스'],
-  ['KRX:005380', '현대차'], ['KRX:000270', '기아'], ['KRX:068270', '셀트리온'], ['KRX:035420', 'NAVER'],
-  ['KRX:035720', '카카오'], ['KRX:005490', 'POSCO홀딩스'], ['KRX:105560', 'KB금융'], ['KRX:066570', 'LG전자'],
-  ['KRX:012450', '한화에어로스페이스'], ['KRX:352820', '하이브'], ['KRX:259960', '크래프톤'], ['KRX:069500', 'KODEX 200'],
-];
-const US = [
-  ['NASDAQ:AAPL', '애플'], ['NASDAQ:MSFT', '마이크로소프트'], ['NASDAQ:NVDA', '엔비디아'], ['NASDAQ:GOOGL', '알파벳(구글)'],
-  ['NASDAQ:AMZN', '아마존'], ['NASDAQ:META', '메타'], ['NASDAQ:TSLA', '테슬라'], ['NASDAQ:NFLX', '넷플릭스'],
-  ['NASDAQ:AMD', 'AMD'], ['NYSE:KO', '코카콜라'], ['NYSE:NKE', '나이키'], ['NYSE:DIS', '디즈니'],
-  ['NYSE:MCD', '맥도날드'], ['NASDAQ:SBUX', '스타벅스'], ['NYSE:JPM', 'JP모건'], ['NYSEARCA:SPY', 'SPY'],
-];
 export const STOCKS = [
-  ...KR.map(([id, name]) => ({ id, name, market: 'KR' })),
-  ...US.map(([id, name]) => ({ id, name, market: 'US' })),
-];
+  ['005930', '삼성전자'], ['000660', 'SK하이닉스'], ['373220', 'LG에너지솔루션'], ['207940', '삼성바이오로직스'],
+  ['005380', '현대차'], ['000270', '기아'], ['068270', '셀트리온'], ['035420', 'NAVER'],
+  ['035720', '카카오'], ['005490', 'POSCO홀딩스'], ['105560', 'KB금융'], ['066570', 'LG전자'],
+  ['012450', '한화에어로스페이스'], ['352820', '하이브'], ['259960', '크래프톤'], ['069500', 'KODEX 200', true],
+].map(([code, name, etf = false]) => ({ id: `KRX:${code}`, code, name, etf }));
 const BY_ID = new Map(STOCKS.map((s) => [s.id, s]));
 export const stockOf = (id) => BY_ID.get(id);
 
@@ -27,82 +17,75 @@ export const ORDERS_PER_DAY = 20;
 export const feeRate = (discount) => FEE * (1 - discount);
 export const buyCost = (price, qty, fee) => price * qty * (1 + fee);
 export const sellValue = (price, qty, fee) => price * qty * (1 - fee);
+export const tdPrice = (won) => won / 1000; // 1 TD = 1,000원
 
-// 실제 가격 → TD (1 TD = 1,000원)
-export function tdPrice(market, raw, fx) {
-  if (market === 'KR') return raw / 1000;
-  return fx > 0 ? (raw * fx) / 1000 : null;
+// ---------- 종가가 정해지는 때와 들어오는 때 (한국 시간, 공휴일은 모른다) ----------
+
+const KST = 9 * HOUR;
+const CLOSE = 15 * HOUR + 30 * MINUTE; // 오후 3시 30분에 종가가 정해진다
+const ARRIVE = 13 * HOUR; // 다음 평일 오후 1시가 지나면 공공데이터에 올라온다
+const midnight = (ms) => Math.floor((ms + KST) / DAY) * DAY - KST;
+const weekend = (ms) => [0, 6].includes(new Date(ms + KST).getUTCDay());
+
+function weekday(ms, step) {
+  let day = midnight(ms) + step * DAY;
+  while (weekend(day)) day += step * DAY;
+  return day;
 }
 
-// ---------- 거래소 시각 ----------
-
-const NY = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York', hourCycle: 'h23', weekday: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
-});
-const parts = (ms) => Object.fromEntries(NY.formatToParts(ms).map((p) => [p.type, p.value]));
-
-// 그 순간 거래소의 시계가 세계 표준시보다 얼마나 앞서 있는지(ms)
-function offsetOf(market, ms) {
-  if (market === 'KR') return 9 * HOUR;
-  const p = parts(ms);
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+// '20261222' → 그날 종가가 정해진 시각(ms)
+export function closeTime(text) {
+  const m = /^(\d{4})(\d\d)(\d\d)$/.exec(String(text ?? ''));
+  return m ? Date.UTC(+m[1], m[2] - 1, +m[3]) - KST + CLOSE : null;
 }
 
-// 시트의 '2026-12-22 15:30:09'(거래소 현지 시각) → ms
-export function parseTradeTime(market, text) {
-  const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(String(text || '').trim());
-  if (!m) return null;
-  const local = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-  return local - offsetOf(market, local - offsetOf(market, local));
+// now에 주문하면 체결되는 종가
+export function nextClose(now) {
+  const today = midnight(now) + CLOSE;
+  return !weekend(now) && now < today ? today : weekday(now, 1) + CLOSE;
+}
+// 그 종가가 우리에게 들어오는 시각
+export const arrival = (close) => weekday(close, 1) + ARRIVE;
+
+// now까지 들어와 있어야 하는 가장 새 종가
+export function latestClose(now) {
+  let close = weekday(now, -1) + CLOSE;
+  while (arrival(close) > now) close = weekday(close, -1) + CLOSE;
+  return close;
 }
 
-const HOURS = { KR: [9 * 60, 15 * 60 + 30], US: [9 * 60 + 30, 16 * 60] };
+// ---------- 공공데이터포털 ----------
 
-// extra: 장이 닫힌 뒤에도 늦게 오는 마지막 시세를 받으려고 더 기다리는 시간
-export function marketOpen(market, ms, extra = 0) {
-  const local = new Date(ms + offsetOf(market, ms));
-  const dow = local.getUTCDay();
-  if (dow === 0 || dow === 6) return false;
-  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  return minutes >= HOURS[market][0] && minutes <= HOURS[market][1] + extra / MINUTE;
+const API = 'https://apis.data.go.kr/1160100';
+const MONTH = 35 * DAY; // 그래프에 그릴 만큼 한 번에 받는다
+
+// 금융위원회 주식시세정보와 증권상품시세정보(ETF). 포털이 주는 인증키는 두 모양(Encoding, Decoding)이라 둘 다 받는다
+export function priceUrl({ code, etf }, key, now) {
+  const from = new Date(now + KST - MONTH).toISOString().slice(0, 10).replaceAll('-', '');
+  const path = etf ? 'GetSecuritiesProductInfoService_V3/getETFPriceInfo_V3' : 'GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3';
+  return `${API}/${path}?serviceKey=${key.includes('%') ? key : encodeURIComponent(key)}&resultType=json&numOfRows=100&pageNo=1&srtnCd=${code}&beginBasDt=${from}`;
 }
 
-export const nextOpenText = (market) => (market === 'KR' ? '평일 09:00~15:30' : '평일 23:30~06:00 (서머타임에는 22:30~05:00)');
+const number = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
 
-// ---------- 시트 읽기 ----------
-
-function csvLine(line) {
-  const out = [];
-  let cell = '';
-  let quoted = false;
-  for (const ch of line) {
-    if (ch === '"') quoted = !quoted;
-    else if (ch === ',' && !quoted) { out.push(cell); cell = ''; } else cell += ch;
-  }
-  return [...out, cell];
-}
-const number = (s) => {
-  const n = Number(String(s ?? '').replace(/,/g, ''));
-  return s && n > 0 ? n : null;
-};
-
-// 열 순서: ticker, name, price, tradetime, datadelay, closeyest
-export function parseQuotes(csv) {
-  const out = { fx: null, rows: [] };
-  for (const line of String(csv).split(/\r?\n/)) {
-    const [id, , price, time, , prev] = csvLine(line);
-    if (id === 'CURRENCY:USDKRW') out.fx = number(price);
-    const stock = stockOf(id);
-    if (!stock) continue;
-    const raw = number(price);
-    const at = parseTradeTime(stock.market, time);
-    if (raw && at) out.rows.push({ id, raw, time: at, prev: number(prev) });
-  }
-  return out;
+// 답 하나 → [{ id, raw: 종가(원), time, prev: 전날 종가(원) }]
+export function parsePrices(answer) {
+  const refused = answer.OpenAPI_ServiceResponse?.cmmMsgHeader;
+  if (refused) throw new Error(`시세를 거절당했어요 (${refused.returnReasonCode} ${refused.errMsg})`);
+  const { header, body } = answer.response || {};
+  if (!header) throw new Error('시세 답의 모양이 달라요');
+  if (header.resultCode !== '00') throw new Error(`시세 오류 (${header.resultCode} ${header.resultMsg})`);
+  return [body?.items?.item || []].flat().flatMap((x) => {
+    const id = `KRX:${x.srtnCd}`;
+    const raw = number(x.clpr);
+    const time = closeTime(x.basDt);
+    const change = number(x.vs); // 전날 종가와의 차이
+    return stockOf(id) && raw > 0 && time ? [{ id, raw, time, prev: change === null ? null : raw - change }] : [];
+  });
 }
 
-// 우리가 저장해 둔 전날 종가(before)와 시트가 말하는 전날 종가(now)가 크게 다르면 그 사이에 주식이 나뉜 것이다.
-// 돌려주는 값만큼 가진 주식 수를 곱한다. 하루에 이만큼 움직이는 일은 거의 없어서 1.5배를 기준으로 한다
+// 우리가 저장해 둔 전날 종가(before)와 거래소가 말하는 전날 종가(now)가 크게 다르면 그 사이에 주식이 나뉜 것이다.
+// 돌려주는 값만큼 가진 주식 수를 곱한다. 하루에 이만큼 움직이는 일은 없어서(하루 최대 30%) 1.5배를 기준으로 한다
 export function splitRatio(before, now) {
   if (!(before > 0) || !(now > 0)) return 1;
   const r = before / now;

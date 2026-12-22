@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import landFile from '../../shared/land.bin';
 import { decodeLand } from '../../shared/land.js';
 import { Game } from './game.js';
-import { applyQuotes } from './stocks.js';
+import { applyQuotes, pricesDue } from './stocks.js';
 
 export class World extends DurableObject {
   constructor(ctx, env) {
@@ -29,11 +29,13 @@ export class World extends DurableObject {
     }
   }
 
-  // 20분마다: 밀린 정산을 하고, 새 시세가 있으면 넣는다
-  tick(quotes, now = Date.now()) {
-    this.game.atomic(() => {
-      this.game.catchUp(now);
-      if (quotes) applyQuotes(this.game, quotes, now);
-    });
+  // 20분마다: 밀린 정산을 하고, 종가를 새로 물어볼 때인지 알려준다
+  settle(now = Date.now()) {
+    this.game.atomic(() => this.game.catchUp(now));
+    return pricesDue(this.game, now);
+  }
+
+  quotes(rows, now = Date.now()) {
+    this.game.atomic(() => applyQuotes(this.game, rows, now));
   }
 }

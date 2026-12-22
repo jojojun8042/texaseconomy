@@ -1,50 +1,81 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEE, STOCKS, buyCost, marketOpen, parseQuotes, parseTradeTime, sellValue, splitRatio, tdPrice, feeRate, nextOpenText } from './stocks.js';
+import { arrival, buyCost, closeTime, FEE, feeRate, latestClose, nextClose, parsePrices, priceUrl, sellValue, splitRatio, STOCKS, tdPrice } from './stocks.js';
 
 const kst = (s) => Date.parse(`${s}+09:00`);
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
 
-test('한국 16종목, 미국 16종목이다', () => {
-  assert.equal(STOCKS.filter((s) => s.market === 'KR').length, 16);
-  assert.equal(STOCKS.filter((s) => s.market === 'US').length, 16);
-  assert.equal(new Set(STOCKS.map((s) => s.id)).size, 32);
+test('한국 16종목이고 그중 하나는 ETF다', () => {
+  assert.equal(STOCKS.length, 16);
+  assert.equal(new Set(STOCKS.map((s) => s.id)).size, 16);
+  assert.ok(STOCKS.every((s) => /^KRX:\d{6}$/.test(s.id)));
+  assert.deepEqual(STOCKS.filter((s) => s.etf).map((s) => s.name), ['KODEX 200']);
 });
 
-test('원 ÷ 1,000, 달러는 환율을 곱해 TD로 바꾼다', () => {
-  near(tdPrice('KR', 178900, 1342), 178.9);
-  near(tdPrice('US', 342.01, 1341.955), (342.01 * 1341.955) / 1000);
-  assert.equal(tdPrice('US', 342.01, 0), null, '환율이 없으면 값을 모른다');
+test('1,000원이 1 TD다', () => near(tdPrice(178900), 178.9));
+
+test('종가는 그날 오후 3시 30분의 값이다', () => {
+  assert.equal(closeTime('20261222'), kst('2026-12-22T15:30:00'));
+  assert.equal(closeTime('2026-12-22'), null);
+  assert.equal(closeTime(undefined), null);
 });
 
-test('거래 시각은 거래소가 있는 곳의 시각으로 읽는다', () => {
-  assert.equal(parseTradeTime('KR', '2026-12-22 15:30:09'), kst('2026-12-22T15:30:09'));
-  assert.equal(parseTradeTime('US', '2026-12-21 16:00:01'), kst('2026-12-22T06:00:01'), '겨울은 14시간 차이');
-  assert.equal(parseTradeTime('US', '2026-07-21 16:00:00'), kst('2026-07-22T05:00:00'), '여름은 13시간 차이');
-  assert.equal(parseTradeTime('KR', ''), null);
-  assert.equal(parseTradeTime('KR', '#N/A'), null);
+test('지금 주문하면 어느 날 종가로 체결되는지 안다', () => {
+  assert.equal(nextClose(kst('2026-12-22T10:00:00')), kst('2026-12-22T15:30:00'));
+  assert.equal(nextClose(kst('2026-12-22T15:29:59')), kst('2026-12-22T15:30:00'));
+  assert.equal(nextClose(kst('2026-12-22T15:30:00')), kst('2026-12-23T15:30:00'), '종가가 정해진 뒤에는 다음 날 종가');
+  assert.equal(nextClose(kst('2026-12-25T18:00:00')), kst('2026-12-28T15:30:00'), '금요일 저녁은 월요일');
+  assert.equal(nextClose(kst('2026-12-27T01:00:00')), kst('2026-12-28T15:30:00'), '일요일');
 });
 
-test('장이 열린 시간을 안다', () => {
-  assert.equal(marketOpen('KR', kst('2026-12-22T09:00:00')), true);
-  assert.equal(marketOpen('KR', kst('2026-12-22T15:29:00')), true);
-  assert.equal(marketOpen('KR', kst('2026-12-22T15:31:00')), false);
-  assert.equal(marketOpen('KR', kst('2026-12-26T10:00:00')), false, '토요일');
-  assert.equal(marketOpen('US', kst('2026-12-22T23:30:00')), true);
-  assert.equal(marketOpen('US', kst('2026-12-22T23:00:00')), false);
-  assert.equal(marketOpen('US', kst('2026-12-26T05:00:00')), true, '미국은 아직 금요일');
-  assert.equal(marketOpen('US', kst('2026-12-27T00:00:00')), false, '미국 토요일');
-  assert.equal(marketOpen('US', kst('2026-07-21T22:30:00')), true, '서머타임');
+test('종가는 다음 평일 오후 1시부터 들어온다', () => {
+  assert.equal(arrival(kst('2026-12-22T15:30:00')), kst('2026-12-23T13:00:00'));
+  assert.equal(arrival(kst('2026-12-25T15:30:00')), kst('2026-12-28T13:00:00'), '금요일 종가는 월요일');
 });
 
-test('구글 시트 CSV를 읽는다', () => {
-  const csv = 'ticker,name,price,tradetime,datadelay,closeyest\r\nKRX:005930,삼성전자,178900,2026-12-22 15:30:09,20,177000\r\n"NYSE:KO","코카콜라","1,092.78",2026-12-21 16:00:03,0,92\r\nKRX:000660,SK하이닉스,,,,\r\nNASDAQ:XXXX,모름,3,2026-12-21 16:00:03,0,3\r\nCURRENCY:USDKRW,원달러 환율,1341.955,,,\r\n';
-  const q = parseQuotes(csv);
-  assert.equal(q.fx, 1341.955);
-  assert.equal(q.rows.length, 2, '값이 없거나 모르는 종목은 뺀다');
-  assert.deepEqual(q.rows[0], { id: 'KRX:005930', raw: 178900, time: kst('2026-12-22T15:30:09'), prev: 177000 });
-  assert.equal(q.rows[1].raw, 1092.78);
-  assert.deepEqual(parseQuotes('<html>로그인</html>'), { fx: null, rows: [] });
+test('지금 들어와 있어야 할 가장 새 종가를 안다', () => {
+  assert.equal(latestClose(kst('2026-12-23T12:59:00')), kst('2026-12-21T15:30:00'));
+  assert.equal(latestClose(kst('2026-12-23T13:00:00')), kst('2026-12-22T15:30:00'));
+  assert.equal(latestClose(kst('2026-12-27T20:00:00')), kst('2026-12-24T15:30:00'), '일요일에는 아직 목요일 종가');
+  assert.equal(latestClose(kst('2026-12-28T13:00:00')), kst('2026-12-25T15:30:00'));
+});
+
+const reply = (item, code = '00') => ({ response: { header: { resultCode: code, resultMsg: code === '00' ? 'NORMAL SERVICE.' : '점검 중' }, body: { numOfRows: 100, pageNo: 1, totalCount: 1, items: item === null ? '' : { item } } } });
+
+test('공공데이터의 답에서 날짜, 종가, 전날 종가를 읽는다', () => {
+  const rows = parsePrices(reply([
+    { basDt: '20261222', srtnCd: '005930', itmsNm: '삼성전자', clpr: '111500', vs: '1500', fltRt: '1.36' },
+    { basDt: '20261221', srtnCd: '005930', itmsNm: '삼성전자', clpr: '110000', vs: '-500', fltRt: '-.45' },
+    { basDt: '20261222', srtnCd: '999999', itmsNm: '모르는 회사', clpr: '10', vs: '0' },
+    { basDt: '20261222', srtnCd: '000660', clpr: '0', vs: '0' },
+    { basDt: '', srtnCd: '000660', clpr: '500', vs: '0' },
+  ]));
+  assert.deepEqual(rows, [
+    { id: 'KRX:005930', raw: 111500, time: kst('2026-12-22T15:30:00'), prev: 110000 },
+    { id: 'KRX:005930', raw: 110000, time: kst('2026-12-21T15:30:00'), prev: 110500 },
+  ]);
+  assert.equal(parsePrices(reply({ basDt: '20261222', srtnCd: '069500', clpr: 41000, vs: 0 })).length, 1, '하나뿐이면 목록이 아닐 수 있다');
+  assert.deepEqual(parsePrices(reply(null)), []);
+  assert.equal(parsePrices(reply({ basDt: '20261222', srtnCd: '069500', clpr: 41000 }))[0].prev, null, '대비가 없으면 전날 종가를 모른다');
+});
+
+test('오류 답이면 이유를 알리고 멈춘다', () => {
+  assert.throws(() => parsePrices(reply(null, '99')), /99/);
+  assert.throws(() => parsePrices({ OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE_KEY_IS_NULL', returnReasonCode: '20' } } }), /20/);
+  assert.throws(() => parsePrices({}), /답/);
+});
+
+test('주식과 ETF는 다른 주소에 묻고, 인증키는 어느 쪽 모양이든 한 번만 바꿔 적는다', () => {
+  const now = kst('2026-12-23T13:00:00');
+  const sam = new URL(priceUrl(STOCKS[0], 'a+b/c==', now));
+  assert.match(sam.pathname, /GetStockSecuritiesInfoService_V3\/getStockPriceInfo_V3$/);
+  assert.equal(sam.searchParams.get('serviceKey'), 'a+b/c==');
+  assert.equal(sam.searchParams.get('srtnCd'), '005930');
+  assert.equal(sam.searchParams.get('beginBasDt'), '20261118');
+  assert.equal(sam.searchParams.get('resultType'), 'json');
+  const etf = new URL(priceUrl(STOCKS.find((s) => s.etf), 'a%2Bb%2Fc%3D%3D', now));
+  assert.match(etf.pathname, /GetSecuritiesProductInfoService_V3\/getETFPriceInfo_V3$/);
+  assert.equal(etf.searchParams.get('serviceKey'), 'a+b/c==');
 });
 
 test('수수료는 0.3%이고 한국거래소 가까이면 깎인다', () => {
@@ -62,8 +93,4 @@ test('전날 종가가 갑자기 몇 분의 일이 됐으면 주식 분할로 �
   assert.equal(splitRatio(100, 80), 1);
   assert.equal(splitRatio(100, 100), 1);
   assert.equal(splitRatio(100, null), 1);
-});
-
-test('장이 닫혀 있으면 언제 열리는지 알려준다', () => {
-  assert.equal(nextOpenText('KR'), '평일 09:00~15:30');
 });

@@ -34,6 +34,7 @@ export function ago(at, now) {
   return `${Math.floor(m / 1440)}일 전`;
 }
 export const timeText = (at) => new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
+export const dateText = (at) => new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' }).replace(' (', '(');
 export const dayText = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`;
 
 const DIRECTIONS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];

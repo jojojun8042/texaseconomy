@@ -39,11 +39,11 @@ test('전쟁, 대출, 조약, 주식, 클랜이 다 있는 나라의 모든 화�
   give(g, 'a', step(1), step(-1)); give(g, 'b', step(3));
   for (const u of 'abc') g.set(u, { treasury: 9000 });
   g.nextDay(8);
-  applyQuotes(g, { fx: 1400, rows: STOCKS.map((s) => ({ id: s.id, raw: 100, time: g.now - HOUR, prev: 90 })) }, g.now);
+  applyQuotes(g, STOCKS.map((s) => ({ id: s.id, raw: 100, time: g.now - HOUR, prev: 90 })), g.now);
   g.do('a', 'order', { id: 'KRX:005930', side: 'buy', qty: 2 });
   g.now += HOUR;
-  applyQuotes(g, { fx: 1400, rows: STOCKS.map((s) => ({ id: s.id, raw: 101, time: g.now - 1, prev: 90 })) }, g.now);
-  g.do('a', 'order', { id: 'NYSE:KO', side: 'buy', qty: 2 });
+  applyQuotes(g, STOCKS.map((s) => ({ id: s.id, raw: 101, time: g.now - 1, prev: 100 })), g.now);
+  g.do('a', 'order', { id: 'KRX:069500', side: 'buy', qty: 2 });
   g.do('a', 'borrow', { amount: 50, days: 14 });
   g.do('a', 'clanCreate', { name: '텍사스' });
   g.do('c', 'clanJoin', { code: g.do('a', 'me').clan.mine.code });
@@ -55,6 +55,10 @@ test('전쟁, 대출, 조약, 주식, 클랜이 다 있는 나라의 모든 화�
   g.do('b', 'declare', { to: 'a' });
   const soon = view(g, 'a');
   for (const name of PANELS) await draw(name, soon);
+  const stock = await draw('Stock', soon);
+  assert.match(stock, /종가/);
+  assert.match(stock, /금융위원회/, '자료를 준 곳을 적는다');
+  assert.doesNotMatch(stock, /미국|Google|환율/);
   g.nextDay(2);
   g.do('b', 'warPlan', { war: soon.me.wars[0].id, attack: 90, defend: 0, budget: 45, wish: [] });
   g.do('a', 'warPlan', { war: soon.me.wars[0].id, attack: 0, defend: 50, budget: 25, wish: [] });

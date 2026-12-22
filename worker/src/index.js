@@ -1,9 +1,8 @@
 // 텍사스 이코노미 API 서버 (Cloudflare Workers)
 // 요청이 누구 것인지 확인하고, 밖에서 읽어 올 것(플래너 기록, 시세)을 읽어서 게임 세계(World)에 넘긴다.
 import { verifyIdToken } from './auth.js';
-import { quoteTime } from './stocks.js';
-import { parseQuotes } from '../../shared/stocks.js';
-import { DAY, MINUTE } from '../../shared/time.js';
+import { fetchPrices } from './prices.js';
+import { DAY } from '../../shared/time.js';
 
 export { World } from './world.js';
 
@@ -81,20 +80,12 @@ export default {
     return res;
   },
 
-  // wrangler.toml에 적은 대로 20분마다 돈다
+  // wrangler.toml에 적은 대로 20분마다 돈다. 정산을 먼저 끝내서, 시세를 못 받아도 게임은 멈추지 않는다
   async scheduled(event, env) {
     const now = event.scheduledTime;
-    let quotes = null;
-    if (env.SHEET_CSV_URL && quoteTime(now, 45 * MINUTE)) {
-      // 시트를 못 읽어도 정산은 해야 하므로 여기서 멈추지 않는다
-      try {
-        const res = await fetch(env.SHEET_CSV_URL);
-        if (!res.ok) throw new Error(`시세 시트 ${res.status}`);
-        quotes = parseQuotes(await res.text());
-      } catch (err) {
-        console.error(err);
-      }
-    }
-    await worldOf(env).tick(quotes, now);
+    const due = await worldOf(env).settle(now);
+    if (!due || !env.DATA_GO_KR_KEY) return;
+    const rows = await fetchPrices(env.DATA_GO_KR_KEY.trim(), now);
+    if (rows.length) await worldOf(env).quotes(rows, now);
   },
 };

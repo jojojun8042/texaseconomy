@@ -9,8 +9,7 @@
 | `shared` | 게임 규칙. 돈, 지수, 랜드마크, 주식, 전투 계산이 있고 서버와 화면이 같이 써요 |
 | `worker` | 게임 서버(Cloudflare Workers). 모든 행동을 판정하고 저장해요 |
 | `web` | 화면(React, MapLibre). Cloudflare Pages에 올려요 |
-| `sheet` | 구글 시트로 시세를 시험해 본 파일. 공개 사이트에는 쓰지 않아요 |
-| `scripts` | 땅값, 랜드마크 칸, 시트 파일을 만드는 도구 |
+| `scripts` | 땅값과 랜드마크 칸 파일을 만드는 도구 |
 
 ## 내 컴퓨터에서 켜 보기
 
@@ -32,7 +31,7 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 ## 처음 배포할 때 필요한 것
 
 1. 저장소 Settings > Secrets and variables > Actions의 Secrets에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`를 넣어요. 텍사스 랜드에 넣은 것과 같은 값이에요.
-2. 주식 시세는 꺼진 채로 배포돼요. Google Finance 안내문이 시세를 저장하거나 다시 보여 주는 걸 금지해서, `sheet/quotes.csv`는 공개 사이트에 연결하지 않아요. 써도 되는 시세를 정한 뒤에 켜요.
+2. [주식시세정보](https://www.data.go.kr/data/15094808/openapi.do)와 [증권상품시세정보](https://www.data.go.kr/data/15094806/openapi.do)(KODEX 200용)를 공공데이터포털에서 각각 활용신청하고, 받은 인증키를 같은 곳에 `DATA_GO_KR_KEY`로 넣어요. 두 신청의 인증키는 같아요. 없으면 주식 가격만 비어 있어요.
 3. Firebase 콘솔 > Authentication > 설정 > 승인된 도메인에 `economy.texaschess.kr`을 더해요.
 4. Cloudflare Pages의 `texaseconomy` 프로젝트에 사용자 지정 도메인 `economy.texaschess.kr`을 더하고, 도메인 회사에서 CNAME `economy`를 `texaseconomy.pages.dev`로 연결해요.
 
@@ -48,7 +47,12 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 - 식량이 40 아래면 건강이 1 더, 행복이 30 아래면 치안이 2 더 떨어져요.
 - 물가가 110을 넘으면 넘는 10마다 행복이 1씩 떨어져요.
 - 선전포고는 적어도 24시간이 지난 뒤 처음 오는 새벽 5시에 시작돼요.
-- 주식 주문은 취소할 수 없어요. 늦은 시세를 보고 골라 취소하는 걸 막아요.
+- 주식은 주문한 뒤에 처음 정해지는 종가(평일 오후 3시 30분)로 체결하고, 주문은 취소할 수 없어요. 종가는 다음 날 들어오기 때문에, 이미 아는 가격으로 사거나 골라서 취소하는 걸 막아요.
+- 사기 주문을 넣으면 예상 금액을 맡아 둬요. 국고를 비워도 주문은 없어지지 않고, 돈이 모자라면 살 수 있는 만큼만 사요.
 - 빚을 갚을 날에 국고가 모자라면 예금에서 꺼내요. 전쟁 배상금은 국고에서만 내요.
 - 기본 땅값은 실제 표준지공시지가의 비율을 50~5,000 TD로 줄인 값이에요.
 - 텍사스 랜드의 1포인트는 100/60 TD로 바꿔요(공부 1분의 값이 같아요).
+
+## 주식 시세의 조건
+
+금융위원회가 공공데이터포털에 올린 종가를 써요. 공공누리 제1유형(출처표시)과 저작자표시-동일조건변경허락 조건이라서, 주식 화면과 라이선스 페이지에 출처를 적어 뒀어요. 광고를 붙이거나 돈을 받는 사이트로 바꾸려면, 원자료를 가진 한국거래소에 따로 허락이 필요한지 먼저 확인해요.

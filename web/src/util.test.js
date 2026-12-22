@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, amount, cellTitle, shortCount, timeLeft, unseen } from './util.js';
+import { ago, amount, cellTitle, dateText, shortCount, timeLeft, unseen } from './util.js';
 
 test('돈은 천 단위로 끊고 소수는 둘째 자리까지', () => {
   assert.equal(amount(1234.5), '1,234.5');
@@ -17,6 +17,11 @@ test('남은 시간과 지난 시간', () => {
   assert.equal(ago(0, 20 * 60000), '20분 전');
   assert.equal(ago(0, 3 * 3600000), '3시간 전');
   assert.equal(ago(0, 49 * 3600000), '2일 전');
+});
+
+test('날짜는 한국 날짜와 요일로 적는다', () => {
+  assert.equal(dateText(Date.parse('2026-12-22T15:30:00+09:00')), '12월 22일(화)');
+  assert.equal(dateText(Date.parse('2026-12-22T03:00:00+09:00')), '12월 22일(화)');
 });
 
 test('칸 이름은 랜드마크, 수도, 수도에서 본 방향 순서다', () => {
