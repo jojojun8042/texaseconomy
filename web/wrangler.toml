@@ -1,0 +1,8 @@
+# Cloudflare Pages 설정 (화면). /api는 functions/api가 게임 서버로 넘긴다.
+name = "texaseconomy"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-11-01"
+
+[[services]]
+binding = "API"
+service = "texaseconomy-api"

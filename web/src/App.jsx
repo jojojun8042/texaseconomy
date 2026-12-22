@@ -1,0 +1,219 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import landUrl from '../../shared/land.bin?url';
+import { decodeLand } from '../../shared/land.js';
+import { cellBonus } from '../../shared/landmarks.js';
+import { INDEX_NAMES, INDICES } from '../../shared/indices.js';
+import { api } from './api.js';
+import { auth, DEV_UID } from './firebase.js';
+import { Game } from './game.js';
+import { amount, cellTitle, shortCount, unseen } from './util.js';
+import Icon from './components/Icon.jsx';
+import MapView, { flyTo } from './components/MapView.jsx';
+import { IndexBar, tone } from './components/Ui.jsx';
+import Login from './components/Login.jsx';
+import Register from './components/Register.jsx';
+import Notice from './components/Notice.jsx';
+import PriceLegend from './components/PriceLegend.jsx';
+import Nation from './components/Nation.jsx';
+import Economy from './components/Economy.jsx';
+import Cell from './components/Cell.jsx';
+import Land from './components/Land.jsx';
+import Stock from './components/Stock.jsx';
+import Bank from './components/Bank.jsx';
+import Diplomacy from './components/Diplomacy.jsx';
+import War from './components/War.jsx';
+import Clan from './components/Clan.jsx';
+import Ranking from './components/Ranking.jsx';
+import Settings from './components/Settings.jsx';
+
+const MENU = [
+  ['nation', '나라', Nation], ['economy', '경제', Economy], ['land', '땅', Land], ['stock', '주식', Stock], ['bank', '은행', Bank],
+  ['diplomacy', '외교', Diplomacy], ['war', '전쟁', War], ['clan', '클랜', Clan], ['rank', '순위', Ranking], ['settings', '설정', Settings],
+];
+const NEEDS_CAPITAL = ['nation', 'economy', 'land', 'stock', 'bank', 'diplomacy', 'war', 'clan'];
+const wide = () => window.innerWidth >= 900;
+const POLL = 60000;
+const SYNC_EVERY = 10 * 60000;
+
+export default function App() {
+  const [user, setUser] = useState(DEV_UID ? { uid: DEV_UID } : undefined);
+  const [land, setLand] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => (auth ? onAuthStateChanged(auth, setUser) : undefined), []);
+  useEffect(() => {
+    fetch(landUrl).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => setLand(decodeLand(b))).catch(() => setError('지도를 불러오지 못했어요. 새로고침해 주세요.'));
+  }, []);
+  if (error) return <main className="center"><p className="banner warn">{error}</p></main>;
+  if (user === undefined || (user && !land)) return <main className="center"><p className="muted">지도를 펼치는 중이에요.</p></main>;
+  if (!user) return <Login land={land} />;
+  return <Play key={user.uid} land={land} />;
+}
+
+function Play({ land }) {
+  const [me, setMe] = useState(null);
+  const [world, setWorld] = useState(null);
+  const [error, setError] = useState('');
+  const [panel, setPanel] = useState(null); // { name, arg }
+  const [reach, setReach] = useState(null);
+  const [pick, setPick] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const gap = useRef(0); // 서버 시계와 내 시계의 차이
+  const version = useRef();
+  const lastSync = useRef(0);
+  const mapRef = useRef(null);
+
+  const toast = useCallback((text, bad = false) => setMessage({ text, bad, at: Date.now() }), []);
+  useEffect(() => {
+    if (!message) return undefined;
+    const t = setTimeout(() => setMessage(null), message.bad ? 6000 : 4000);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  const takeMe = useCallback((r) => {
+    gap.current = r.now - Date.now();
+    setNow(r.now);
+    setMe(r);
+  }, []);
+  const loadWorld = useCallback(async () => {
+    const w = await api('world', version.current === undefined ? {} : { v: version.current });
+    if (w.same) return;
+    version.current = w.version;
+    setWorld(w);
+  }, []);
+  const sync = useCallback(async (quiet) => {
+    lastSync.current = Date.now();
+    setSyncing(true);
+    try {
+      const r = await api('sync');
+      takeMe(r);
+      if (r.synced.td > 0) toast(`공부한 만큼 ${amount(r.synced.td)} TD가 들어왔어요.`);
+      else if (quiet !== true) toast(r.synced.missedMs > 0 ? '타이머로 확인되지 않은 공부 시간은 빼고 가져왔어요.' : '새로 들어온 공부 기록이 없어요.');
+    } catch (e) {
+      if (quiet !== true) toast(e.message, true);
+    } finally {
+      setSyncing(false);
+    }
+  }, [takeMe, toast]);
+
+  // 처음 한 번, 그 뒤로는 화면을 보고 있을 때만 1분마다 새로 받는다
+  useEffect(() => {
+    let live = true;
+    const refresh = async (first) => {
+      if (document.hidden && !first) return;
+      try {
+        const [r] = await Promise.all([api('me'), loadWorld()]);
+        if (!live) return;
+        setError('');
+        takeMe(r);
+        if (first && r.nation?.capital && wide()) setPanel((p) => p || { name: 'nation' });
+        if (r.nation && Date.now() - lastSync.current > SYNC_EVERY) sync(true);
+      } catch (e) {
+        if (live && first) setError(e.message);
+      }
+    };
+    refresh(true);
+    const poll = setInterval(refresh, POLL);
+    const clock = setInterval(() => setNow(Date.now() + gap.current), 20000);
+    const back = () => refresh();
+    document.addEventListener('visibilitychange', back);
+    return () => { live = false; clearInterval(poll); clearInterval(clock); document.removeEventListener('visibilitychange', back); };
+  }, [loadWorld, sync, takeMe]);
+
+  const act = useCallback(async (op, body = {}, { done, quiet } = {}) => {
+    try {
+      takeMe(await api(op, body));
+      if (done) toast(done);
+      if (!quiet) await loadWorld();
+      return true;
+    } catch (e) {
+      if (!quiet) toast(e.message, true);
+      return false;
+    }
+  }, [loadWorld, takeMe, toast]);
+
+  const go = useCallback((name, arg) => { setReach(null); setPanel(name && { name, arg }); }, []);
+  const show = useCallback((cell, landmark = null) => { setPanel({ name: 'cell', arg: cell }); setReach(landmark); flyTo(mapRef.current, cell); }, []);
+  const openNation = useCallback((id) => go('diplomacy', id), [go]);
+  // 지도에서 칸 여러 개를 고르게 한다. 고른 칸 목록이나, 그만두면 null을 돌려준다
+  const choose = useCallback(({ title, allowed, chosen, max }) => new Promise((resolve) => {
+    const can = new Set(allowed);
+    setPick({ title, allowed: can, chosen: chosen.filter((c) => can.has(c)), max, resolve });
+    if (allowed.length) flyTo(mapRef.current, allowed[0], 12);
+  }), []);
+  const endPick = (result) => { pick.resolve(result); setPick(null); };
+
+  const onSelect = (cell) => {
+    if (pick) {
+      if (!cell || !pick.allowed.has(cell)) return;
+      const has = pick.chosen.includes(cell);
+      if (!has && pick.chosen.length >= pick.max) toast(`${pick.max}칸까지 고를 수 있어요.`, true);
+      else setPick({ ...pick, chosen: has ? pick.chosen.filter((c) => c !== cell) : [...pick.chosen, cell] });
+      return;
+    }
+    if (cell) go('cell', cell);
+    else if (panel?.name === 'cell') go(null);
+  };
+
+  const game = useMemo(() => ({ me, world, now, act, go, show, openNation, choose, reach, setReach, sync, syncing, toast }), [me, world, now, act, go, show, openNation, choose, reach, sync, syncing, toast]);
+
+  if (error && !me) return <main className="center"><div className="register"><p className="banner warn">{error}</p><button className="btn" onClick={() => window.location.reload()}>다시 시도하기</button></div></main>;
+  if (!me || !world) return <main className="center"><p className="muted">나라 소식을 가져오는 중이에요.</p></main>;
+  if (!me.nation) return <><Register onDone={(r) => { takeMe(r); toast(`국고에 ${amount(r.nation.treasury)} TD가 들어왔어요.`); }} /><Notice /></>;
+
+  const { nation } = me;
+  const started = !!nation.capital;
+  const menu = MENU.find(([k]) => k === panel?.name);
+  const blocked = menu && !started && NEEDS_CAPITAL.includes(menu[0]);
+  const Body = menu?.[2];
+  const fresh = unseen(me.alerts, nation.seenAlert).length;
+  const badges = {
+    nation: fresh, war: me.wars.filter((w) => w.offers.some((o) => !o.mine)).length, diplomacy: me.treaties.offers.length, bank: me.loans.offers.length, clan: me.clan.mine?.requests.length || 0,
+  };
+  const selected = panel?.name === 'cell' ? panel.arg : null;
+  return (
+    <Game.Provider value={game}>
+      <div className={`app ${panel ? 'with-panel' : ''} ${pick ? 'picking' : ''}`}>
+        <header className="top">
+          <div className="top-line">
+            <h1>{nation.nick}</h1>
+            <dl>
+              <div><dt>국고</dt><dd>{shortCount(nation.treasury)} TD</dd></div>
+              <div><dt>인구</dt><dd>{shortCount(nation.pop)}명</dd></div>
+              <div className="roomy"><dt>7일 GDP</dt><dd>{shortCount(nation.weekGdp)} TD</dd></div>
+              <div className="roomy"><dt>물가</dt><dd>{amount(nation.cpi)}</dd></div>
+            </dl>
+          </div>
+          {started && (
+            <button className="gauges" onClick={() => go('nation')} aria-label="인구 지수 자세히 보기">
+              {INDICES.map((k) => <span key={k} className={tone(nation.indices[k])}><em>{INDEX_NAMES[k]}</em><b>{Math.round(nation.indices[k])}</b><IndexBar value={nation.indices[k]} next={nation.forecast.indices[k]} /></span>)}
+            </button>
+          )}
+        </header>
+        <nav className="menu" aria-label="메뉴">
+          {MENU.map(([k, name]) => (
+            <button key={k} aria-current={panel?.name === k ? 'page' : undefined} onClick={() => go(panel?.name === k && !panel.arg ? null : k)}>
+              <Icon name={k} /><span>{name}</span>{badges[k] > 0 && <i>{badges[k]}</i>}
+            </button>
+          ))}
+        </nav>
+        <div className="stage"><MapView land={land} world={world} uid={nation.id} selected={selected} reach={reach} pick={pick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend /></div>
+        {!started && !panel && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요.</p>}
+        {panel && (
+          <aside className="panel" aria-label={menu ? menu[1] : '칸'}>
+            <div className="panel-head"><h2>{menu ? menu[1] : cellTitle(panel.arg, nation.capital, cellBonus(panel.arg).mark)}</h2><button className="icon-btn" onClick={() => go(null)} aria-label="닫기"><Icon name="close" /></button></div>
+            <div className="panel-body" key={`${panel.name}-${panel.arg || ''}`}>
+              {panel.name === 'cell' && <Cell cell={panel.arg} />}
+              {blocked ? <p className="muted">먼저 지도에서 수도를 정해 주세요. 그다음부터 이 메뉴를 쓸 수 있어요.</p> : Body && <Body first={panel.arg} />}
+            </div>
+          </aside>
+        )}
+        {pick && <div className="pickbar"><p><b>{pick.title}</b><span>{pick.chosen.length}칸 골랐어요</span></p><div className="btns"><button className="btn" onClick={() => endPick(null)}>그만두기</button><button className="btn solid" onClick={() => endPick(pick.chosen)}>다 골랐어요</button></div></div>}
+        {message && <p key={message.at} className={`toast ${message.bad ? 'bad-toast' : ''}`} role="status">{message.text}</p>}
+        <Notice />
+      </div>
+    </Game.Provider>
+  );
+}

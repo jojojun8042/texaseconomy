@@ -132,3 +132,14 @@ test('D등급에서 30일 동안 문제가 없으면 C가 된다', () => {
   g.now += 2 * DAY; g.do('a', 'me');
   assert.equal(g.nation('a').credit, 'C');
 });
+
+test('갚을 날에 국고가 모자라면 예금에서 꺼내서 갚는다', () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  g.run("INSERT INTO loans (uid, amount, rate, days, state, at, due_at) VALUES ('a', 100, 0.01, 1, 'on', ?, ?)", g.now, g.now + 3600000);
+  g.set('a', { treasury: 0, deposit: 5000 });
+  g.nextDay();
+  assert.equal(g.do('a', 'me').loans.bank.length, 0);
+  assert.equal(g.nation('a').credit, 'B');
+  assert.ok(g.nation('a').deposit < 5000);
+});

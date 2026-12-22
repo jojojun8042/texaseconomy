@@ -1,0 +1,72 @@
+// 진짜 규칙으로 만든 나라들을 모든 메뉴 화면에 넣어 그려 본다. 화면이 멈추거나 'NaN', 'undefined'가 보이면 안 된다
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToString } from 'react-dom/server';
+import { createServer } from 'vite';
+import { DAY, give, HOME, HOUR, join, kst, newGame, step } from '../../worker/test/helper.js';
+import { applyQuotes } from '../../worker/src/stocks.js';
+import { STOCKS } from '../../shared/stocks.js';
+
+let vite;
+before(async () => {
+  globalThis.location = { search: '?dev=a' };
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  vite = await createServer({ root: new URL('..', import.meta.url).pathname, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+});
+after(() => vite.close());
+
+async function draw(name, game, props = {}) {
+  const { default: Panel } = await vite.ssrLoadModule(`/src/components/${name}.jsx`);
+  const { Game } = await vite.ssrLoadModule('/src/game.js');
+  const html = renderToString(React.createElement(Game.Provider, { value: game }, React.createElement(Panel, props)));
+  assert.ok(html.length > 50, `${name}이 비어 있다`);
+  assert.doesNotMatch(html, /NaN|undefined|Infinity|\[object/, name);
+  return html;
+}
+const view = (g, uid) => ({ me: g.do(uid, 'me'), world: g.do(uid, 'world'), now: g.now, act() {}, go() {}, show() {}, openNation() {}, choose() {}, sync() {}, toast() {} });
+const PANELS = ['Nation', 'Economy', 'Land', 'Stock', 'Bank', 'Diplomacy', 'War', 'Clan', 'Ranking', 'Settings'];
+
+test('막 시작한 나라의 모든 화면', async () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  for (const name of PANELS) await draw(name, view(g, 'a'));
+});
+
+test('전쟁, 대출, 조약, 주식, 클랜이 다 있는 나라의 모든 화면', async () => {
+  const g = newGame();
+  join(g, 'a', HOME); join(g, 'b', step(2)); join(g, 'c', step(8));
+  give(g, 'a', step(1), step(-1)); give(g, 'b', step(3));
+  for (const u of 'abc') g.set(u, { treasury: 9000 });
+  g.nextDay(8);
+  applyQuotes(g, { fx: 1400, rows: STOCKS.map((s) => ({ id: s.id, raw: 100, time: g.now - HOUR, prev: 90 })) }, g.now);
+  g.do('a', 'order', { id: 'KRX:005930', side: 'buy', qty: 2 });
+  g.now += HOUR;
+  applyQuotes(g, { fx: 1400, rows: STOCKS.map((s) => ({ id: s.id, raw: 101, time: g.now - 1, prev: 90 })) }, g.now);
+  g.do('a', 'order', { id: 'NYSE:KO', side: 'buy', qty: 2 });
+  g.do('a', 'borrow', { amount: 50, days: 14 });
+  g.do('a', 'clanCreate', { name: '텍사스' });
+  g.do('c', 'clanJoin', { code: g.do('a', 'me').clan.mine.code });
+  g.do('a', 'propose', { kind: 'nap', to: 'c', days: 5 });
+  g.do('c', 'answerTreaty', { id: g.do('c', 'me').treaties.offers[0].id, accept: true });
+  g.do('c', 'propose', { kind: 'trade', to: 'a' });
+  g.do('c', 'offerLoan', { to: 'a', amount: 100, rate: 1, days: 5, cells: [step(-1)] });
+  g.do('a', 'soldiers', { n: 50 }); g.do('b', 'soldiers', { n: 90 });
+  g.do('b', 'declare', { to: 'a' });
+  const soon = view(g, 'a');
+  for (const name of PANELS) await draw(name, soon);
+  g.nextDay(2);
+  g.do('b', 'warPlan', { war: soon.me.wars[0].id, attack: 90, defend: 0, budget: 45, wish: [] });
+  g.do('a', 'warPlan', { war: soon.me.wars[0].id, attack: 0, defend: 50, budget: 25, wish: [] });
+  g.nextDay();
+  const war = g.do('b', 'me').wars[0];
+  assert.ok(war.held.length);
+  g.do('b', 'peaceOffer', { war: war.id, terms: { take: war.held, give: [], money: 100, vassal: 'you', vassalDays: 7, nap: 3 } });
+  for (const u of 'abc') for (const name of PANELS) await draw(name, view(g, u));
+  assert.match(await draw('War', view(g, 'a')), /받은 종전안/);
+  assert.match(await draw('Nation', view(g, 'a'), { first: 'alerts' }), /점령당했어요/);
+  await draw('Nation', view(g, 'a'), { first: 'records' });
+  g.do('a', 'peaceAnswer', { id: g.do('a', 'me').wars[0].offers[0].id, accept: true });
+  assert.match(await draw('Diplomacy', { ...view(g, 'a') }), /나라 목록/);
+  assert.equal(g.now > kst('2026-12-22T00:00:00') + 8 * DAY, true);
+});

@@ -86,9 +86,14 @@ export default {
     const now = event.scheduledTime;
     let quotes = null;
     if (env.SHEET_CSV_URL && quoteTime(now, 45 * MINUTE)) {
-      const res = await fetch(env.SHEET_CSV_URL);
-      if (res.ok) quotes = parseQuotes(await res.text());
-      else console.error('시세 시트를 읽지 못했어요', res.status);
+      // 시트를 못 읽어도 정산은 해야 하므로 여기서 멈추지 않는다
+      try {
+        const res = await fetch(env.SHEET_CSV_URL);
+        if (!res.ok) throw new Error(`시세 시트 ${res.status}`);
+        quotes = parseQuotes(await res.text());
+      } catch (err) {
+        console.error(err);
+      }
     }
     await worldOf(env).tick(quotes, now);
   },

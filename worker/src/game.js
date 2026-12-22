@@ -22,7 +22,9 @@ export class GameError extends Error {
 }
 export const fail = (message, status) => { throw new GameError(message, status); };
 
-const OPS = { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops };
+// 파일들이 서로를 불러와서, 모두 읽힌 다음인 첫 요청 때 모은다
+let OPS = null;
+const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops });
 // 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
 const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
 
@@ -56,7 +58,7 @@ export class Game {
   }
 
   handle(body, now) {
-    const op = Object.hasOwn(OPS, body.op) ? OPS[body.op] : fail('알 수 없는 요청이에요.');
+    const op = Object.hasOwn(allOps(), body.op) ? OPS[body.op] : fail('알 수 없는 요청이에요.');
     if (typeof body.uid !== 'string' || !body.uid) fail('로그인이 필요해요.', 401);
     return this.atomic(() => {
       this.catchUp(now);

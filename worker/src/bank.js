@@ -100,8 +100,9 @@ function answerLoan(g, uid, { id, accept }, now) {
 export function settleLoans(g, T) {
   g.run("DELETE FROM loans WHERE state = 'offer' AND at <= ?", T - ANSWER);
   for (const l of g.all("SELECT * FROM loans WHERE state = 'on' AND due_at <= ? ORDER BY due_at, id", T)) {
-    const n = g.nation(l.uid);
     const owed = loanOwed(l);
+    useDeposit(g, l.uid, owed, T);
+    const n = g.nation(l.uid);
     if (n.treasury >= owed) {
       g.pay(l.uid, -owed, l.lender ? `${g.nick(l.lender)}에 갚기` : '은행 대출 갚기', T);
       if (l.lender) g.pay(l.lender, owed, `${josa(n.nick, '이', '가')} 갚음`, T);
@@ -114,6 +115,15 @@ export function settleLoans(g, T) {
     else late(g, l, T);
   }
   for (const n of g.all("SELECT uid FROM nations WHERE credit = 'D' AND credit_at <= ?", T - 30 * DAY)) grade(g, n.uid, 1, T);
+}
+
+// 갚을 돈이 국고에 모자라면 예금에서 모자란 만큼 꺼낸다
+function useDeposit(g, uid, owed, T) {
+  const n = g.nation(uid);
+  const take = Math.min(n.deposit, owed - n.treasury);
+  if (take <= 0) return;
+  g.run('UPDATE nations SET deposit = deposit - ? WHERE uid = ?', take, uid);
+  g.pay(uid, take, '빚을 갚으려고 예금 찾기', T);
 }
 
 function close(g, l) {
