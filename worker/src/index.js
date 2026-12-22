@@ -1,6 +1,6 @@
 // 텍사스 이코노미 API 서버 (Cloudflare Workers)
 // 요청이 누구 것인지 확인하고, 밖에서 읽어 올 것(플래너 기록, 시세)을 읽어서 게임 세계(World)에 넘긴다.
-import { verifyIdToken } from './auth.js';
+import { isAdmin, verifyIdToken } from './auth.js';
 import { fetchPrices } from './prices.js';
 import { DAY } from '../../shared/time.js';
 
@@ -41,19 +41,21 @@ async function handle(request, env, url, op) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
   if (!token) return json({ error: '로그인이 필요해요.' }, 401);
 
-  // 내 컴퓨터에서 시험할 때만 로그인 없이 'dev:이름'으로 들어올 수 있다
+  // 내 컴퓨터에서 시험할 때만 로그인 없이 'dev:이름'이나 'dev:이름:이메일'로 들어올 수 있다
   const dev = env.DEV_AUTH === '1' && ['localhost', '127.0.0.1'].includes(url.hostname);
-  let uid;
+  let who;
   try {
-    uid = dev && token.startsWith('dev:') ? token.slice(4) : await verifyIdToken(token, env.FIREBASE_PROJECT_ID);
+    if (dev && token.startsWith('dev:')) { const [uid, email] = token.slice(4).split(':'); who = { uid, email }; } else who = await verifyIdToken(token, env.FIREBASE_PROJECT_ID);
   } catch (err) {
     console.error(err);
     return json({ error: '로그인을 확인하지 못했어요. 잠시 뒤에 다시 해 주세요.' }, 503);
   }
+  const { uid, email } = who || {};
   if (!uid) return json({ error: '로그인이 만료됐어요. 다시 로그인해 주세요.' }, 401);
 
   const sent = request.method === 'GET' ? Object.fromEntries(url.searchParams) : await request.json().catch(() => null);
-  const body = { ...(sent && typeof sent === 'object' ? sent : {}), op, uid };
+  // 관리자인지는 구글이 확인한 이메일로만 정한다. 화면이 admin이라고 적어 보내도 여기서 덮어쓴다
+  const body = { ...(sent && typeof sent === 'object' ? sent : {}), op, uid, admin: isAdmin(email, env.ADMIN_EMAILS) };
   if (!dev) {
     // 이 두 가지는 화면이 보낸 값을 믿지 않고 서버가 직접 읽는다
     delete body.logs;

@@ -10,7 +10,7 @@ import { dayKey } from '../../shared/time.js';
 import { hasTreaty } from './diplomacy.js';
 import { lending, seawayOf } from './ports.js';
 
-const COLUMN = { farm: 'farms', factory: 'factories', house: 'houses', fort: 'forts', port: 'ports' };
+export const COLUMN = { farm: 'farms', factory: 'factories', house: 'houses', fort: 'forts', port: 'ports' };
 export const cellRow = (g, cell) => g.one('SELECT * FROM cells WHERE cell = ?', String(cell || ''));
 
 // 오늘 땅값
@@ -61,7 +61,7 @@ const touching = (g, uid, cell) => gridDisk(cell, 1).some((c) => c !== cell && g
 // 붙어 있거나 항구로 건너갈 수 있는 칸
 const reachable = (g, uid, cell, now) => touching(g, uid, cell) || seawayOf(g, uid, now)(cell);
 
-const LENDING = '항구를 빌려주는 동안에는 이 칸을 팔거나 항구를 허물 수 없어요.';
+export const LENDING = '항구를 빌려주는 동안에는 이 칸을 팔거나 항구를 허물 수 없어요.';
 
 function mustSellable(g, n, c, now) {
   if (c.cell === n.capital) fail('수도 칸은 팔 수 없어요.');
@@ -128,15 +128,20 @@ function sellBack(g, uid, { cell }, now) {
   fitPeople(g, uid);
 }
 
-function build(g, uid, { cell, kind }, now) {
-  const n = g.started(uid);
-  const c = ownCell(g, uid, cell);
+// 이 칸에 이 건물을 지을 수 있는지
+export function checkBuild(g, c, kind) {
   if (!Object.hasOwn(COLUMN, kind)) fail('지을 수 없는 건물이에요.');
   if (kind !== 'port' && cellBonus(c.cell).mark) fail('랜드마크 칸에는 항구만 지을 수 있어요.');
   if (kind === 'port' && !g.land.coast(c.cell)) fail('항구는 바다와 닿은 칸에만 지을 수 있어요.');
-  if (JSON.parse(n.ix).edu < CRISIS) fail('교육 지수가 15보다 낮아서 새 건물을 지을 수 없어요.');
   if (c.farms + c.factories + c.houses + c.forts + c.ports >= MAX_BUILDINGS) fail('한 칸에는 건물을 3개까지 지을 수 있어요.');
   if ((kind === 'fort' || kind === 'port') && c[COLUMN[kind]]) fail(`${josa(BUILDINGS[kind].name, '은', '는')} 한 칸에 1개만 지을 수 있어요.`);
+}
+
+function build(g, uid, { cell, kind }, now) {
+  const n = g.started(uid);
+  const c = ownCell(g, uid, cell);
+  checkBuild(g, c, kind);
+  if (JSON.parse(n.ix).edu < CRISIS) fail('교육 지수가 15보다 낮아서 새 건물을 지을 수 없어요.');
   g.spend(uid, BUILDINGS[kind].cost, `${BUILDINGS[kind].name} 짓기`, now);
   g.run(`UPDATE cells SET ${COLUMN[kind]} = ${COLUMN[kind]} + 1 WHERE cell = ?`, c.cell);
   event(g, c.cell, 'build', now);

@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS nations (
   ix TEXT NOT NULL, policy TEXT NOT NULL, credit TEXT NOT NULL DEFAULT 'B', good_loans INTEGER NOT NULL DEFAULT 0, credit_at INTEGER NOT NULL DEFAULT 0,
   defense REAL NOT NULL DEFAULT 0, printed_day TEXT NOT NULL DEFAULT '',
   study_ms REAL NOT NULL DEFAULT 0, invest REAL NOT NULL DEFAULT 0,
-  last_sync INTEGER NOT NULL, last_seen INTEGER NOT NULL, seen_alert INTEGER NOT NULL DEFAULT 0, report TEXT
+  last_sync INTEGER NOT NULL, last_seen INTEGER NOT NULL, seen_alert INTEGER NOT NULL DEFAULT 0, report TEXT,
+  suspended_from INTEGER NOT NULL DEFAULT 0, suspended_until INTEGER NOT NULL DEFAULT 0, suspend_reason TEXT NOT NULL DEFAULT '', given TEXT NOT NULL DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS cells (
   cell TEXT PRIMARY KEY, owner TEXT NOT NULL, farms INTEGER NOT NULL DEFAULT 0, factories INTEGER NOT NULL DEFAULT 0, houses INTEGER NOT NULL DEFAULT 0, forts INTEGER NOT NULL DEFAULT 0,
@@ -52,4 +53,14 @@ CREATE TABLE IF NOT EXISTS quote_log (id TEXT NOT NULL, time INTEGER NOT NULL, p
 CREATE TABLE IF NOT EXISTS holdings (uid TEXT NOT NULL, id TEXT NOT NULL, qty REAL NOT NULL, cost REAL NOT NULL, PRIMARY KEY (uid, id));
 CREATE TABLE IF NOT EXISTS stock_orders (no INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, id TEXT NOT NULL, side TEXT NOT NULL, qty REAL NOT NULL, at INTEGER NOT NULL, day TEXT NOT NULL, state TEXT NOT NULL, price REAL, done_at INTEGER, note TEXT NOT NULL DEFAULT '', hold REAL NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS stock_orders_uid ON stock_orders(uid, no);
+CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, admin TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL, extra TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '');
 `;
+
+// 표를 만든 뒤에 생긴 칸들. 옛 저장소에는 없어서 더해 준다
+export const ADDED = [
+  ['cells', 'ports', 'INTEGER NOT NULL DEFAULT 0'],
+  ['nations', 'suspended_from', 'INTEGER NOT NULL DEFAULT 0'],
+  ['nations', 'suspended_until', 'INTEGER NOT NULL DEFAULT 0'],
+  ['nations', 'suspend_reason', "TEXT NOT NULL DEFAULT ''"],
+  ['nations', 'given', "TEXT NOT NULL DEFAULT '{}'"],
+];

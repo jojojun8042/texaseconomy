@@ -15,6 +15,7 @@ import { stockInfo } from './stocks.js';
 import { clanInfo, leaveClan } from './clans.js';
 import { weekGdp } from './ranking.js';
 import { portInfo } from './ports.js';
+import { forgetNation, suspension } from './admin.js';
 
 const PROTECT = 7 * DAY;
 export const RESTING = 7 * DAY;
@@ -22,7 +23,7 @@ export const DORMANT = 30 * DAY;
 const MOVE_CAPITAL = 500;
 const RESTART = { pop: 200, money: 300 };
 
-function freeNick(g, uid, nick) {
+export function freeNick(g, uid, nick) {
   nick = String(nick || '').trim();
   if (!/^[0-9A-Za-z가-힣_]{2,12}$/.test(nick)) fail('이름은 한글, 영어, 숫자, _로 2~12자까지 쓸 수 있어요.');
   if (g.one('SELECT uid FROM nations WHERE nick = ? AND uid != ?', nick, uid)) fail('이미 쓰는 이름이에요. 다른 이름을 골라 주세요.');
@@ -145,7 +146,9 @@ function sync(g, uid, { logs }, now) {
     g.run('INSERT INTO seen (uid, log_id, end_at) VALUES (?, ?, ?)', uid, log.id, end);
     // 가입 전 공부와, 끝난 지 하루가 넘어서 새로 끼워 넣은 기록은 돈을 주지 않는다
     if (end < n.joined_at || end < n.last_sync - DAY) continue;
-    const raw = logIntervals(log).map(([s, e]) => [Math.max(s, n.joined_at, end - 2 * DAY), Math.min(e, end, now)]).filter(([s, e]) => e > s);
+    const raw = logIntervals(log).map(([s, e]) => [Math.max(s, n.joined_at, end - 2 * DAY), Math.min(e, end, now)])
+      .flatMap(([s, e]) => [[s, Math.min(e, n.suspended_from)], [Math.max(s, n.suspended_until), e]]) // 정지된 동안의 공부는 뺀다
+      .filter(([s, e]) => e > s);
     const ok = verifiedParts(raw, watched, g.verifyFrom);
     missedMs += length(raw) - length(ok);
     fresh.push(...ok);
@@ -179,12 +182,17 @@ const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 function me(g, uid, _, now) {
   if (!g.nation(uid)) return { now, nation: null };
   touch(g, uid, now);
+  return nationInfo(g, uid, now);
+}
+
+// 한 나라의 모든 것. 관리자 화면도 같이 쓴다
+export function nationInfo(g, uid, now) {
   const n = g.nation(uid);
   const cells = g.all('SELECT * FROM cells WHERE owner = ? ORDER BY cell', uid);
   const ix = JSON.parse(n.ix);
   const day = dayKey(now);
   return {
-    now,
+    now, suspended: suspension(n, now),
     nation: {
       id: uid, nick: n.nick, hue: n.hue, joinedAt: n.joined_at, capital: n.capital, capitalMovedAt: n.capital_moved_at, protectedUntil: n.protected_until, restart: !!n.restart,
       pop: round(n.pop, 1), capacity: capacity(g, uid), soldiers: n.soldiers, treasury: round(n.treasury), deposit: round(n.deposit), cpi: round(n.cpi, 1),
@@ -218,6 +226,7 @@ function deleteAccount(g, uid, _, now) {
   g.run('DELETE FROM treaties WHERE a = ? OR b = ?', uid, uid);
   g.run('DELETE FROM vassals WHERE uid = ? OR lord = ?', uid, uid);
   g.run('DELETE FROM port_passes WHERE uid = ? OR owner = ?', uid, uid);
+  forgetNation(g, uid);
   g.bump();
   return { ok: true };
 }

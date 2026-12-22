@@ -1,7 +1,7 @@
 // 게임 세계 하나. 모든 행동이 여기를 차례로 지나가서, 두 사람이 같은 땅을 동시에 사도 꼬이지 않는다.
 // 저장소는 밖에서 받는다. 운영에서는 Cloudflare Durable Object, 시험에서는 node의 SQLite다.
 import { josa } from '../../shared/josa.js';
-import { SCHEMA } from './schema.js';
+import { ADDED, SCHEMA } from './schema.js';
 import { DAY, dayStart } from '../../shared/time.js';
 import * as nation from './nation.js';
 import * as lands from './lands.js';
@@ -12,6 +12,7 @@ import * as stocks from './stocks.js';
 import * as clans from './clans.js';
 import * as ranking from './ranking.js';
 import * as ports from './ports.js';
+import * as admin from './admin.js';
 import { effectsOf, settleDay } from './settle.js';
 
 // 플레이어에게 그대로 보여 줘도 되는 오류
@@ -25,17 +26,17 @@ export const fail = (message, status) => { throw new GameError(message, status);
 
 // 파일들이 서로를 불러와서, 모두 읽힌 다음인 첫 요청 때 모은다
 let OPS = null;
-const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops });
+const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops });
 // 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
-const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
+const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount', ...Object.keys(admin.ops)]);
 
 export class Game {
   // store: { sql(질의, ...값) → 줄 목록, exec(여러 문장), atomic(함수) }
-  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity }, now) {
-    Object.assign(this, { sql, atomic, land, rand, verifyFrom });
+  // limitsFrom: 이용약관에 회수와 정지가 들어가는 때, namesFrom: 개인정보처리방침에 관리자 기록이 들어가는 때
+  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity }, now) {
+    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom });
     exec(SCHEMA);
-    // 항구가 생기기 전에 만든 표에는 칸이 없어서 더한다
-    if (!this.all('PRAGMA table_info(cells)').some((c) => c.name === 'ports')) exec('ALTER TABLE cells ADD COLUMN ports INTEGER NOT NULL DEFAULT 0');
+    for (const [table, column, type] of ADDED) if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
   }
 
@@ -63,6 +64,9 @@ export class Game {
   handle(body, now) {
     const op = Object.hasOwn(allOps(), body.op) ? OPS[body.op] : fail('알 수 없는 요청이에요.');
     if (typeof body.uid !== 'string' || !body.uid) fail('로그인이 필요해요.', 401);
+    if (Object.hasOwn(admin.ops, body.op)) {
+      if (body.admin !== true) fail('관리자만 할 수 있어요.', 403);
+    } else if (!READS.has(body.op) && body.op !== 'seenAlerts') admin.checkSuspended(this, body.uid, now); // 정지돼도 보기와 기록 삭제는 할 수 있다
     return this.atomic(() => {
       this.catchUp(now);
       const extra = op(this, body.uid, body, now);

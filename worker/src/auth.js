@@ -14,7 +14,7 @@ async function googleKeys() {
   return cache.keys;
 }
 
-// 토큰의 내용만 본다. 서명은 verifyIdToken이 따로 확인한다. 맞으면 { kid, uid }, 아니면 null
+// 토큰의 내용만 본다. 서명은 verifyIdToken이 따로 확인한다. 맞으면 { kid, uid, email }, 아니면 null. email은 구글이 확인한 주소만 준다
 export function readToken(token, projectId, now) {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
@@ -28,9 +28,13 @@ export function readToken(token, projectId, now) {
   const sec = Math.floor(now / 1000);
   const good = head.alg === 'RS256' && head.kid && body.aud === projectId && body.iss === `https://securetoken.google.com/${projectId}`
     && typeof body.sub === 'string' && body.sub && body.sub.length <= 128 && body.exp > sec && body.iat <= sec + 300;
-  return good ? { kid: head.kid, uid: body.sub } : null;
+  return good ? { kid: head.kid, uid: body.sub, email: body.email_verified === true && typeof body.email === 'string' ? body.email.toLowerCase() : null } : null;
 }
 
+// 관리자 이메일 목록(쉼표로 여러 개)에 있는지. 목록이 비어 있으면 아무도 관리자가 아니다
+export const isAdmin = (email, list) => !!email && String(list || '').split(',').some((x) => x.trim().toLowerCase() === email);
+
+// 서명까지 맞으면 { uid, email }, 아니면 null
 export async function verifyIdToken(token, projectId) {
   const info = readToken(token, projectId, Date.now());
   const jwk = info && (await googleKeys()).find((k) => k.kid === info.kid);
@@ -38,5 +42,5 @@ export async function verifyIdToken(token, projectId) {
   const [head, body, sign] = token.split('.');
   const kind = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
   const key = await crypto.subtle.importKey('jwk', jwk, kind, false, ['verify']);
-  return (await crypto.subtle.verify(kind.name, key, toBytes(sign), new TextEncoder().encode(`${head}.${body}`))) ? info.uid : null;
+  return (await crypto.subtle.verify(kind.name, key, toBytes(sign), new TextEncoder().encode(`${head}.${body}`))) ? { uid: info.uid, email: info.email } : null;
 }
