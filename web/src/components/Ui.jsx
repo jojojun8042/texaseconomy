@@ -39,13 +39,13 @@ export function Num({ label, value, onChange, step = 1, min = 0, max, unit, id }
 }
 
 // 누르면 한 번 더 물어보는 버튼. 되돌릴 수 없거나 큰돈이 드는 일에 쓴다
-export function AskButton({ children, ask, onYes, className = 'btn', disabled }) {
+export function AskButton({ children, ask, onYes, className = 'btn', disabled, tut }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <button className={className} disabled={disabled} onClick={() => setOpen(true)}>{children}</button>;
+  if (!open) return <button className={className} disabled={disabled} data-tut={tut} onClick={() => setOpen(true)}>{children}</button>;
   return (
     <div className="ask" role="group">
       <p>{ask}</p>
-      <div className="btns"><button className="btn" onClick={() => setOpen(false)}>그만두기</button><button className={`${className} solid`} onClick={() => { setOpen(false); onYes(); }}>{children}</button></div>
+      <div className="btns"><button className="btn" onClick={() => setOpen(false)}>그만두기</button><button className={`${className} solid`} data-tut={tut} onClick={() => { setOpen(false); onYes(); }}>{children}</button></div>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 // 경제: 세금, 기준금리, 예산 9가지, 화폐 발행. 바꾸면 저장하기 전에 내일 결과를 미리 보여 준다
 import { useEffect, useState } from 'react';
 import { useGame } from '../game.js';
-import { api } from '../api.js';
 import { amount, percent, signed, td } from '../util.js';
 import { BUDGETS, MAX_RATE, TAXES } from '../../../shared/economy.js';
 import { INDEX_NAMES, INDICES } from '../../../shared/indices.js';
@@ -12,18 +11,18 @@ const TAX_HELP = { income: '20%를 넘으면 행복이 떨어져요', corp: '15%
 const TAX_INDEX = { income: 'happy', corp: 'econ', vat: 'happy' }; // 세금이 움직이는 지수. 관세는 없다
 const BUDGET_HELP = { welfare: '행복', farm: '식량', health: '건강', safety: '치안', edu: '교육', env: '환경', industry: '경제', defense: '전투력 최대 +30%', tourism: '관광 수입 최대 +50%' };
 
-function Slider({ name, help, value, max, onChange, step = 1 }) {
+function Slider({ name, help, value, max, onChange, step = 1, tut }) {
   return (
     <label className="slider">
       <span><b>{name}</b><output>{value}%</output></span>
-      <input type="range" min="0" max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" data-tut={tut} min="0" max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
       <small>{help}</small>
     </label>
   );
 }
 
 export default function Economy() {
-  const { me, act, toast } = useGame();
+  const { me, act, toast, api } = useGame();
   const { nation } = me;
   const [draft, setDraft] = useState(nation.policy);
   const [ahead, setAhead] = useState(null);
@@ -54,11 +53,11 @@ export default function Economy() {
           })}
           <li className="mini-key">지금 → 내일</li>
         </ul>
-        {changed && <div className="btns"><button className="btn" onClick={() => setDraft(nation.policy)}>되돌리기</button><button className="btn solid" disabled={!complete} onClick={() => act('policy', { policy: draft }, { done: '경제 설정을 저장했어요. 내일 새벽 5시 정산부터 쓰여요.' })}>저장하기</button></div>}
+        {changed && <div className="btns"><button className="btn" onClick={() => setDraft(nation.policy)}>되돌리기</button><button className="btn solid" data-tut="policy-save" disabled={!complete} onClick={() => act('policy', { policy: draft }, { done: '경제 설정을 저장했어요. 내일 새벽 5시 정산부터 쓰여요.' })}>저장하기</button></div>}
         {!changed && <p className="muted small">값을 바꾸면 내일 어떻게 되는지 여기서 먼저 볼 수 있어요.</p>}
       </div>
       <Section title="세금">
-        {Object.entries(TAXES).map(([k, t]) => <Slider key={k} name={t.name} help={taxHelp(k)} max={t.max} value={draft.taxes[k]} onChange={(v) => set('taxes', k, v)} />)}
+        {Object.entries(TAXES).map(([k, t]) => <Slider key={k} tut={`tax-${k}`} name={t.name} help={taxHelp(k)} max={t.max} value={draft.taxes[k]} onChange={(v) => set('taxes', k, v)} />)}
       </Section>
       <Section title="하루 예산" side={<span className="muted small">합계 {td(total)}, 예산 빼고 남는 돈 {td(income)}</span>}>
         <div className="budget">{Object.entries(BUDGETS).map(([k, name]) => <Num key={k} label={<>{name}<small>{BUDGET_HELP[k]}</small></>} value={draft.budgets[k]} onChange={(v) => set('budgets', k, v)} unit="TD" />)}</div>
