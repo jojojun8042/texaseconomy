@@ -58,6 +58,14 @@ jobs:
           if [ -n "$DATA_GO_KR_KEY" ]; then printf '%s' "$DATA_GO_KR_KEY" | npx wrangler secret put DATA_GO_KR_KEY
           else echo "::notice::DATA_GO_KR_KEY 시크릿이 없어서 주식 가격은 비어 있어요."; fi
 
+      # 키가 틀렸거나 아직 등록 중이어도 사이트는 올라가야 하므로 배포를 멈추지 않는다
+      - name: 주식 종가 확인
+        if: steps.ready.outputs.yes
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: if [ -n "$DATA_GO_KR_KEY" ]; then node scripts/check-prices.mjs; fi
+
       - name: 화면 배포
         if: steps.ready.outputs.yes
         working-directory: web

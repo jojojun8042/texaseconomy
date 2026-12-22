@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fails, HOME, join, kst, newGame } from './helper.js';
-import { applyQuotes, pricesDue } from '../src/stocks.js';
+import { applyQuotes, priceStatus, pricesDue } from '../src/stocks.js';
 import { STOCKS } from '../../shared/stocks.js';
 
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
@@ -160,4 +160,11 @@ test('시세는 새 종가가 나왔을 때만, 한 시간에 한 번 물어본�
   assert.equal(pricesDue(g, kst('2026-12-23T14:00:00')), true);
   at(g, '2026-12-23T14:00:00', ...all('2026-12-22').slice(1));
   assert.equal(pricesDue(g, kst('2026-12-23T15:00:00')), true, '한 종목이라도 빠졌으면 다시 받는다');
+});
+
+test('시세가 몇 종목이나 들어왔고 가장 새 종가가 언제인지 알려준다', () => {
+  const g = newGame();
+  assert.deepEqual(priceStatus(g), { stocks: 0, of: 16, latest: null, oldest: null });
+  at(g, '2026-12-23T13:00:00', close('2026-12-21', 1000), close('2026-12-22', 1000, { id: HYNIX }));
+  assert.deepEqual(priceStatus(g), { stocks: 2, of: 16, latest: '2026-12-22', oldest: '2026-12-21' });
 });

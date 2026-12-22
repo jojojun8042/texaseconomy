@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import landFile from '../../shared/land.bin';
 import { decodeLand } from '../../shared/land.js';
 import { Game } from './game.js';
-import { applyQuotes, pricesDue } from './stocks.js';
+import { applyQuotes, priceStatus, pricesDue } from './stocks.js';
 
 export class World extends DurableObject {
   constructor(ctx, env) {
@@ -38,4 +38,6 @@ export class World extends DurableObject {
   quotes(rows, now = Date.now()) {
     this.game.atomic(() => applyQuotes(this.game, rows, now));
   }
+
+  prices() { return priceStatus(this.game); }
 }

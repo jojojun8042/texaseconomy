@@ -122,4 +122,11 @@ export function stockInfo(g, uid, now) {
   };
 }
 
+// 시세가 잘 들어오는지 밖에서 확인할 때 쓴다. 가격과 플레이어 정보는 담지 않는다
+export function priceStatus(g) {
+  const q = g.one('SELECT COUNT(*) AS n, MAX(time) AS latest, MIN(time) AS oldest FROM quotes');
+  const day = (time) => (time ? dayKey(time) : null);
+  return { stocks: q.n, of: STOCKS.length, latest: day(q.latest), oldest: day(q.oldest) };
+}
+
 export const ops = { order, stock };
