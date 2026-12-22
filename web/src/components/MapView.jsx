@@ -47,16 +47,25 @@ export default function MapView({ land, world, uid, selected, reach, pick, onSel
   click.current = onSelect;
   const theme = useDark() ? 'dark' : 'light';
   const [ready, setReady] = useState(null);
+  const [broken, setBroken] = useState(false);
   const live = !!onSelect; // 로그인 화면에서는 구경만 한다
 
   useEffect(() => {
     const colors = levelColors(theme);
-    const map = new maplibregl.Map({
-      container: box.current, style: baseStyle(theme), interactive: live,
-      ...(view.current || { bounds: KOREA, fitBoundsOptions: { padding: 24 } }),
-      maxBounds: [[119, 29.5], [137, 41.5]], minZoom: 4.5, maxZoom: 16, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true },
-      localIdeographFontFamily: "'Pretendard Variable', sans-serif",
-    });
+    let map;
+    // 그래픽 가속(WebGL)이 꺼진 기기에서는 지도를 만들 수 없다. 그때도 나머지 화면은 그대로 쓸 수 있게 한다
+    try {
+      map = new maplibregl.Map({
+        container: box.current, style: baseStyle(theme), interactive: live,
+        ...(view.current || { bounds: KOREA, fitBoundsOptions: { padding: 24 } }),
+        maxBounds: [[119, 29.5], [137, 41.5]], minZoom: 4.5, maxZoom: 16, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true },
+        localIdeographFontFamily: "'Pretendard Variable', sans-serif",
+      });
+    } catch (err) {
+      console.error(err);
+      setBroken(true);
+      return undefined;
+    }
     let alive = true;
     let grid = null;
     const drawGrid = () => { const next = visibleGrid(map, land, colors); if (next !== grid) map.getSource('grid').setData((grid = next)); };
@@ -121,7 +130,7 @@ export default function MapView({ land, world, uid, selected, reach, pick, onSel
     ready.getSource('chosen').setData(pick ? hexes(pick.chosen) : EMPTY);
   }, [ready, pick]);
 
-  return <div className="map" ref={box} />;
+  return <div className="map" ref={box}>{broken && <p className="map-off">이 기기에서는 지도를 그릴 수 없어요. 브라우저 설정에서 그래픽 가속을 켜거나 다른 브라우저로 열어 주세요.</p>}</div>;
 }
 
 export function flyTo(map, cell, zoom = 12.5) {
