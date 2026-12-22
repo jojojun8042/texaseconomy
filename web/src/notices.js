@@ -16,3 +16,9 @@ export const NOTICES = [
 ];
 // 마지막으로 닫은 소식보다 새 소식이 있으면 돌려준다
 export const latestNotice = (closed) => (NOTICES[0] && NOTICES[0].id !== closed ? NOTICES[0] : null);
+
+// 공지를 열고 맨 위로 올린다. 브라우저는 열면서 버튼이 보이는 곳까지 내려서, 긴 공지는 제목이 가려진다
+export function openAtTop(box) {
+  if (!box.open) box.showModal();
+  box.scrollTop = 0;
+}

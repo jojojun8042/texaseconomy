@@ -25,3 +25,6 @@ export function watchVersion({ version, doc, fetchVersion, isBusy, reload }) {
   });
   setInterval(tryReload, 5000);
 }
+
+// 따로 불러오는 화면을 받지 못했을 때(배포 직후나 인터넷 문제) 빈 화면 대신 Retry를 보여 준다
+export const orRetry = (load, Retry) => () => load().catch(() => ({ default: Retry }));
