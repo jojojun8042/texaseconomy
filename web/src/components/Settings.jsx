@@ -31,6 +31,7 @@ export default function Settings() {
         <details>
           <summary>게임 기록 삭제</summary>
           <p>나라, 땅, 돈, 주식, 공부 기록이 모두 지워지고 되돌릴 수 없어요. 땅은 빈 땅이 돼요. 텍사스 플래너와 텍사스 랜드의 기록은 그대로예요.</p>
+          {me.suspended && <p className="banner warn">이용 정지는 기록을 지우고 다시 가입해도 정지가 끝날 때까지 이어져요. 그래서 회원 식별값과 끝나는 때는 그때까지 남아요. 영구 정지라면 1년 동안 남아요.</p>}
           <label className="num"><span>지우려면 나라 이름을 그대로 적어 주세요</span><span className="num-box"><input value={sure} onChange={(e) => setSure(e.target.value)} /></span></label>
           <AskButton className="btn red" disabled={sure !== me.nation.nick} ask="정말 모두 지워요. 되돌릴 수 없어요." onYes={remove}>게임 기록 삭제하기</AskButton>
         </details>

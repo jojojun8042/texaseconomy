@@ -42,7 +42,8 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 `economy.texaschess.kr/admin`이에요. 저장소 시크릿 `ADMIN_EMAILS`에 적은 구글 계정(쉼표로 여러 개)으로 로그인해야 열리고, 서버가 요청마다 확인해요. 시크릿을 바꾼 뒤에는 배포를 다시 실행해요.
 
 - 나라 보기, 값과 땅 고치기, 알림 보내기, 이용 정지가 있어요. 한 일은 `admin_log` 표에 남아요.
-- 회수와 이용 정지는 이용약관에 조항이 생긴 뒤에, 기록에 나라를 남기는 것은 개인정보처리방침이 바뀐 뒤에 켜요. `worker/src/world.js`에서 `Game`에 `limitsFrom`, `namesFrom`으로 그 시각을 넘기면 돼요. 넘기지 않으면 꺼져 있어요.
+- 회수와 이용 정지, 기록에 나라를 남기는 것은 공지한 기간이 지나야 켜져요. 켜지는 날은 `worker/src/world.js`의 `LIMITS_FROM`, `NAMES_FROM`이고, 약관과 방침에 적은 날과 같은지 `worker/test/rules-dates.test.js`가 봐요.
+- 정지 중에 게임 기록을 지우면 `barred` 표에 회원 식별값과 끝나는 때만 남고, 끝나면 저절로 지워져요. 영구 정지는 지운 날부터 1년이에요.
 - 내 컴퓨터에서는 `npx wrangler dev --var DEV_AUTH:1 --var ADMIN_EMAILS:boss@dev.test`로 켜고 `http://localhost:5173/admin?dev=boss:boss@dev.test`를 열어요.
 
 ## 공지 올리기

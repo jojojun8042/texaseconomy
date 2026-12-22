@@ -87,6 +87,14 @@ test('국고 내역은 소수점 아래 없이 보이고, 저장된 돈은 그�
   assert.equal(g.nation('a').treasury.toFixed(2), '1001.17');
 });
 
+test('정지된 사람이 기록을 지우려 하면 정지가 이어진다고 먼저 알려 준다', async () => {
+  const g = newGame({ limitsFrom: 0, namesFrom: 0 });
+  join(g, 'a', HOME);
+  assert.doesNotMatch(await draw('Settings', view(g, 'a')), /정지/);
+  g.do('boss', 'adminSuspend', { admin: true, id: 'a', days: 3, reason: '시험' });
+  assert.match(await draw('Settings', view(g, 'a')), /다시 가입해도 정지가 끝날 때까지 이어져요/);
+});
+
 test('설정 화면에 앱 설치 버튼이 있고, 앱으로 열면 버튼 대신 안내가 나온다', async () => {
   const g = newGame();
   join(g, 'a', HOME);
