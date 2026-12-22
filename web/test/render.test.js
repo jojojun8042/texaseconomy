@@ -128,3 +128,47 @@ test('세금 설명 옆에 그 세금이 움직이는 지수의 지금 점수가
   assert.match(html, new RegExp(`행복이 떨어지고 물가가 올라요. 지금 행복 ${happy}점이에요.`));
   assert.match(html, /내 땅을 살 때 받아요<\/small>/, '관세는 지수를 움직이지 않는다');
 });
+
+// 동맹과 무역 협정을 맺고, 불가침은 답을 기다리는 두 나라. c는 땅이 가장 넓지만 관계가 없다
+function friends() {
+  const g = newGame();
+  join(g, 'a', HOME); join(g, 'b', step(2)); join(g, 'c', step(8));
+  give(g, 'c', step(9), step(10)); give(g, 'b', step(3));
+  for (const kind of ['ally', 'trade']) {
+    g.do('a', 'propose', { kind, to: 'b' });
+    g.do('b', 'answerTreaty', { id: g.do('b', 'me').treaties.offers[0].id, accept: true });
+  }
+  g.do('a', 'propose', { kind: 'nap', to: 'b', days: 5 });
+  return g;
+}
+const tags = (html) => [...html.matchAll(/<span class="tag( \w+)?">([^<]+)<\/span>/g)].map((m) => m[2]);
+
+test('나라 목록은 관계가 있는 나라를 먼저, 이름표와 함께 보여 준다', async () => {
+  const html = await draw('Diplomacy', view(friends(), 'a'));
+  assert.ok(html.indexOf('b_나라') < html.indexOf('c_나라'), '땅이 좁아도 관계가 있으면 위에 온다');
+  assert.deepEqual(tags(html), ['동맹', '무역 협정', '답 기다림']);
+});
+
+test('나라 보기는 우리나라와의 관계를 기간과 함께 보여 주고, 맺은 조약에는 제안하기 버튼이 없다', async () => {
+  const g = friends();
+  const { Relations, Propose } = await vite.ssrLoadModule('/src/components/Diplomacy.jsx');
+  const { Game } = await vite.ssrLoadModule('/src/game.js');
+  const part = (C, id) => renderToString(React.createElement(Game.Provider, { value: view(g, 'a') }, React.createElement(C, { n: g.do('a', 'nation', { id }) })));
+  const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(text(part(Relations, 'b')), /우리나라와의 관계 동맹 방금부터 무역 협정 방금부터 답 기다림 불가침/);
+  assert.match(part(Relations, 'c'), /아직 맺은 관계가 없어요/);
+  const b = part(Propose, 'b');
+  assert.equal(b.match(/맺었어요/g).length, 2);
+  assert.match(b, /답을 기다려요/);
+  assert.doesNotMatch(b, /제안하기|<input/);
+  assert.equal(part(Propose, 'c').match(/제안하기/g).length, 3);
+});
+
+test('다른 나라 칸을 누르면 주인 이름 옆에 관계 이름표가 붙는다', async () => {
+  const g = friends();
+  const { Theirs } = await vite.ssrLoadModule('/src/components/Cell.jsx');
+  const { Game } = await vite.ssrLoadModule('/src/game.js');
+  const cell = (at) => { const info = g.do('a', 'cell', { cell: at }); return renderToString(React.createElement(Game.Provider, { value: view(g, 'a') }, React.createElement(Theirs, { info, row: info.row }))); };
+  assert.deepEqual(tags(cell(step(3))), ['동맹', '무역 협정', '답 기다림']);
+  assert.deepEqual(tags(cell(step(9))), []);
+});

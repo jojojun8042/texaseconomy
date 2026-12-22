@@ -80,7 +80,7 @@ a { color: var(--main); }
 .banner { padding: 10px 12px; border-radius: 6px; font-size: .9375rem; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); } .banner.crisis { background: var(--bad-bg); color: var(--bad); }
 .empty { color: var(--muted); padding: 4px 0; }
-.tag { font-size: .75rem; font-weight: 600; background: var(--soft); border-radius: 3px; padding: 1px 6px; margin-left: 6px; } .tag.red { background: var(--bad-bg); color: var(--bad); }
+.tag { font-size: .75rem; font-weight: 600; background: var(--soft); border-radius: 3px; padding: 1px 6px; margin-left: 6px; display: inline-block; white-space: nowrap; } .tag.red { background: var(--bad-bg); color: var(--bad); } .tag.green { color: var(--good); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips li { background: var(--gold); color: var(--gold-ink); font-size: .8125rem; font-weight: 600; padding: 3px 9px; border-radius: 3px; }
 .grade { font-weight: 700; font-size: .875rem; } .gA { color: var(--good); } .gC { color: var(--warn); } .gD { color: var(--bad); }
 .swatch { display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -1px; border-radius: 2px; }

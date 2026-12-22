@@ -6,21 +6,39 @@ import { ago, count, td, timeLeft } from '../util.js';
 import { cellBonus } from '../../../shared/landmarks.js';
 import { PORT_DAYS } from '../../../shared/port.js';
 import { josa } from '../../../shared/josa.js';
+import { relationsOf } from '../relations.js';
 import { AskButton, Empty, Num, Rows, Section, Swatch, Tabs } from './Ui.jsx';
 import Icon from './Icon.jsx';
 import SeaButton from './SeaButton.jsx';
+import RelationTags from './RelationTags.jsx';
 
 const KINDS = { ally: ['동맹', '서로 지원군을 보낼 수 있고 선전포고할 수 없어요. 3개까지 맺어요.'], nap: ['불가침', '정한 기간 동안 서로 공격하지 않아요. 어기면 신용등급이 떨어져요.'], trade: ['무역 협정', '서로 땅을 살 때 관세가 없고, 붙어 있지 않은 땅도 살 수 있어요.'] };
 
-function Propose({ n }) {
-  const { act } = useGame();
+export function Relations({ n }) {
+  const { me, now } = useGame();
+  const list = relationsOf(me, n.id, now);
+  return (
+    <Section title="우리나라와의 관계">
+      {list.length ? <Rows list={list.map((r) => [r.name, r.note, r.kind === 'war' && 'bad'])} /> : <Empty>아직 맺은 관계가 없어요.</Empty>}
+    </Section>
+  );
+}
+
+export function Propose({ n }) {
+  const { me, act } = useGame();
   const [days, setDays] = useState(7);
+  const { list, sent, offers } = me.treaties;
+  // 이미 맺었거나 답을 기다리는 조약은 또 제안할 수 없어서, 버튼 대신 지금 상태를 보여 준다
+  const state = (kind) => {
+    const has = (treaties) => treaties.some((t) => t.kind === kind && t.with.id === n.id);
+    return has(list) ? '맺었어요' : has(sent) ? '답을 기다려요' : has(offers) ? '제안을 받았어요' : null;
+  };
   return (
     <Section title="조약 제안">
       <ul className="builds">{Object.entries(KINDS).map(([kind, [name, help]]) => (
         <li key={kind}><span><b>{name}</b><small>{help}</small></span>
-          {kind === 'nap' && <Num label="기간" value={days} min={1} max={30} onChange={setDays} unit="일" />}
-          <button className="btn mini-btn" disabled={kind === 'nap' && !days} onClick={() => act('propose', { kind, to: n.id, days }, { done: `${n.nick}에 ${josa(name, '을', '를')} 제안했어요. 48시간 안에 답이 와요.` })}>제안하기</button></li>
+          {state(kind) ? <em className="small">{state(kind)}</em> : <>{kind === 'nap' && <Num label="기간" value={days} min={1} max={30} onChange={setDays} unit="일" />}
+          <button className="btn mini-btn" disabled={kind === 'nap' && !days} onClick={() => act('propose', { kind, to: n.id, days }, { done: `${n.nick}에 ${josa(name, '을', '를')} 제안했어요. 48시간 안에 답이 와요.` })}>제안하기</button></>}</li>
       ))}</ul>
     </Section>
   );
@@ -82,6 +100,7 @@ function NationCard({ id, back }) {
       </Section>
       {!mine && n.capital && me.nation.capital && (
         <>
+          <Relations n={n} />
           <Propose n={n} />
           <PortAsk n={n} />
           <Lend n={n} />
@@ -100,11 +119,12 @@ function List() {
   const [q, setQ] = useState('');
   const cells = new Map();
   for (const [, owner] of world.cells) cells.set(owner, (cells.get(owner) || 0) + 1);
-  const list = Object.entries(world.owners).filter(([id, o]) => id !== me.nation.id && o.nick.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => cells.get(b[0]) - cells.get(a[0]));
+  const related = (id) => (relationsOf(me, id, now).length ? 1 : 0); // 관계가 있는 나라를 먼저 보여 준다
+  const list = Object.entries(world.owners).filter(([id, o]) => id !== me.nation.id && o.nick.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => related(b[0]) - related(a[0]) || cells.get(b[0]) - cells.get(a[0]));
   return (
     <Section>
       <label className="num"><span>나라 이름으로 찾기</span><span className="num-box"><input value={q} onChange={(e) => setQ(e.target.value)} /></span></label>
-      {list.length ? <ul className="list tap">{list.slice(0, 100).map(([id, o]) => <li key={id}><button onClick={() => openNation(id)}><b><Swatch hue={o.hue} />{o.nick}</b><span className="muted small">{cells.get(id)}칸{o.clan && `, ${o.clan.name}`}{o.resting ? ', 쉬는 나라' : o.protectedUntil > now ? ', 보호 기간' : ''}</span></button></li>)}</ul> : <Empty>{q ? '그런 이름의 나라가 없어요.' : '아직 다른 나라가 없어요. 친구에게 사이트 주소를 알려 주세요.'}</Empty>}
+      {list.length ? <ul className="list tap">{list.slice(0, 100).map(([id, o]) => <li key={id}><button onClick={() => openNation(id)}><b><Swatch hue={o.hue} />{o.nick}<RelationTags id={id} /></b><span className="muted small">{cells.get(id)}칸{o.clan && `, ${o.clan.name}`}{o.resting ? ', 쉬는 나라' : o.protectedUntil > now ? ', 보호 기간' : ''}</span></button></li>)}</ul> : <Empty>{q ? '그런 이름의 나라가 없어요.' : '아직 다른 나라가 없어요. 친구에게 사이트 주소를 알려 주세요.'}</Empty>}
     </Section>
   );
 }

@@ -12,6 +12,7 @@ import { gridDisk } from '../../../shared/hex.js';
 import { AskButton, Chart, Num, Rows, Section, Swatch } from './Ui.jsx';
 import Icon from './Icon.jsx';
 import SeaButton from './SeaButton.jsx';
+import RelationTags from './RelationTags.jsx';
 
 const FIELD = { farm: 'farms', factory: 'factories', house: 'houses', fort: 'forts', port: 'ports' };
 const WHAT = { farm: '하루 10 TD, 식량 +0.5', factory: '하루 30 TD, 환경 -0.5', house: '살 수 있는 인구 +250명', fort: '1.5배 센 공격에만 뚫려요', port: '바다 건너 땅을 살 수 있어요' };
@@ -92,7 +93,7 @@ export function Buy({ info }) {
   return <button className="btn solid" disabled={!ok || poor} onClick={() => act('buyLand', { cell: info.cell }, { done: `${td(info.price)}에 땅을 샀어요.` })}>{!ok ? why : poor ? '국고가 모자라요' : `${sea ? '배로 건너가서 ' : ''}${td(info.price)}에 사기`}</button>;
 }
 
-function Theirs({ info, row }) {
+export function Theirs({ info, row }) {
   const { me, world, act, openNation, now } = useGame();
   const reach = useReach(info.cell);
   const o = world.owners[row.owner];
@@ -103,7 +104,7 @@ function Theirs({ info, row }) {
   const cost = row.sale && tariff !== null ? row.sale + (trade ? 0 : Math.round(row.sale * tariff) / 100) : null;
   return (
     <Section title="주인">
-      <button className="nation-line" onClick={() => openNation(row.owner)}><Swatch hue={o.hue} /><b>{o.nick}</b>{o.clan && <span className="muted">{o.clan.name}</span>}<span className="muted">{o.resting ? '쉬는 나라' : o.protectedUntil > now ? `보호 ${timeLeft(o.protectedUntil, now)}` : '나라 보기'}</span></button>
+      <button className="nation-line" onClick={() => openNation(row.owner)}><Swatch hue={o.hue} /><b>{o.nick}<RelationTags id={row.owner} /></b>{o.clan && <span className="muted">{o.clan.name}</span>}<span className="muted">{o.resting ? '쉬는 나라' : o.protectedUntil > now ? `보호 ${timeLeft(o.protectedUntil, now)}` : '나라 보기'}</span></button>
       {row.ports > 0 && !row.occupier && <p className="muted small">항구가 있는 칸이에요. 나라 보기에서 항구를 빌려 달라고 부탁할 수 있어요.</p>}
       {row.occupier && <p className="banner crisis">{world.owners[row.occupier]?.nick || '다른 나라'}에 점령당한 칸이에요.</p>}
       {cost !== null && !row.occupier && (

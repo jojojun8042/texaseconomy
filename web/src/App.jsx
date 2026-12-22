@@ -9,6 +9,7 @@ import { seaTargets, seawayFor } from './sea.js';
 import { auth, DEV_UID } from './firebase.js';
 import { Game } from './game.js';
 import { syncText } from './money.js';
+import { mapLabels } from './relations.js';
 import { amount, cellTitle, shortCount, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
 import MapView, { flyTo } from './components/MapView.jsx';
@@ -168,6 +169,9 @@ function Play({ land }) {
 
   const way = useMemo(() => (me?.nation && world ? seawayFor(land, me, world) : null), [land, me, world]);
   const seaPick = useMemo(() => (sea && me?.nation && world ? { allowed: seaTargets(land, me, world), chosen: [] } : null), [sea, land, me, world]);
+  // 1분마다 새 소식을 받아도 적을 글자가 그대로면 지도를 다시 그리지 않게, 글자로 바꿔서 비교한다
+  const labelText = me?.nation && world ? JSON.stringify(mapLabels(me, world, now)) : '{}';
+  const labels = useMemo(() => JSON.parse(labelText), [labelText]);
   const game = useMemo(() => ({ me, world, land, way, sea, setSea, now, act, go, show, openNation, choose, reach, setReach, sync, syncing, toast }), [me, world, land, way, sea, setSea, now, act, go, show, openNation, choose, reach, sync, syncing, toast]);
 
   if (error && !me) return <main className="center"><div className="register"><p className="banner warn">{error}</p><button className="btn" onClick={() => window.location.reload()}>다시 시도하기</button></div></main>;
@@ -210,7 +214,7 @@ function Play({ land }) {
             </button>
           ))}
         </nav>
-        <div className="stage"><MapView land={land} world={world} uid={nation.id} selected={selected} reach={reach} pick={pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend /></div>
+        <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend /></div>
         {!started && !panel && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요. 섬에서 시작하면 바닷가에 항구를 지어야 다른 땅으로 갈 수 있어요.</p>}
         {panel && (
           <aside className="panel" aria-label={menu ? menu[1] : '칸'}>

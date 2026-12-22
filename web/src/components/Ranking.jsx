@@ -3,6 +3,7 @@ import { useGame } from '../game.js';
 import { api } from '../api.js';
 import { dayText, td } from '../util.js';
 import { Empty, Section, Swatch, Tabs } from './Ui.jsx';
+import RelationTags from './RelationTags.jsx';
 
 export default function Ranking() {
   const { me, openNation } = useGame();
@@ -23,7 +24,7 @@ export default function Ranking() {
         {r && r.kind === kind && (r.list.length ? (
           <ol className="ranks">{r.list.map((x, i) => (
             <li key={x.id} className={x.id === my ? 'me' : ''}>
-              <button disabled={clan} onClick={() => openNation(x.id)}><i>{i + 1}</i><span><b><Swatch hue={x.hue} />{x.nick}</b><span className="rank-bar"><span style={{ width: `${Math.max(1, (x.value / top) * 100)}%`, background: `hsl(${x.hue}, 62%, 46%)` }} /></span></span><b>{td(x.value)}</b></button>
+              <button disabled={clan} onClick={() => openNation(x.id)}><i>{i + 1}</i><span><b><Swatch hue={x.hue} />{x.nick}{!clan && <RelationTags id={x.id} />}</b><span className="rank-bar"><span style={{ width: `${Math.max(1, (x.value / top) * 100)}%`, background: `hsl(${x.hue}, 62%, 46%)` }} /></span></span><b>{td(x.value)}</b></button>
             </li>
           ))}</ol>
         ) : <Empty>{week ? '아직 이번 주 기록이 없어요. 내일 새벽 5시 정산부터 쌓여요.' : '아직 기록이 없어요.'}</Empty>)}
