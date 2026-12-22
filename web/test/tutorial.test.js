@@ -7,7 +7,7 @@ import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { join, land, newGame, T0, HOUR } from '../../worker/test/helper.js';
 import { HOME, SIDE, practiceServer } from '../src/practice.js';
-import { cellAllowed, finishTutorial, mayPress, STEPS, targetsOf, wantsTutorial } from '../src/tutorial.js';
+import { cardOf, cellAllowed, mayPress, STEPS, targetsOf, wantsTutorial } from '../src/tutorial.js';
 
 let vite;
 before(async () => {
@@ -93,16 +93,19 @@ test('튜토리얼에서 여는 화면은 api.js를 직접 부르지 않는다',
   }
 });
 
-test('이름만 정한 새 나라에게만 저절로 뜨고, 한 번 끝내면 다시 안 뜬다', () => {
-  const box = new Map();
-  const store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
-  const fresh = { capital: null, restart: false };
-  assert.equal(wantsTutorial(fresh, store), true);
-  assert.equal(wantsTutorial(null, store), false, '아직 나라 이름을 안 정했다');
-  assert.equal(wantsTutorial({ capital: HOME, restart: false }, store), false, '이미 하던 사람');
-  assert.equal(wantsTutorial({ capital: null, restart: true }, store), false, '땅을 다 잃고 다시 고르는 사람');
-  finishTutorial(store);
-  assert.equal(wantsTutorial(fresh, store), false);
+test('아직 안 본 사람 모두에게 저절로 뜨고, 본 사람에게는 안 뜬다', () => {
+  assert.equal(wantsTutorial({ capital: null, tutorialDone: false }), true, '이름만 정한 사람');
+  assert.equal(wantsTutorial({ capital: HOME, tutorialDone: false }), true, '이미 하던 사람');
+  assert.equal(wantsTutorial({ capital: HOME, tutorialDone: true }), false, '본 사람');
+  assert.equal(wantsTutorial(null), false, '아직 나라 이름을 안 정했다');
+  assert.equal(wantsTutorial({ capital: HOME }), false, '서버가 표시를 모르면 띄우지 않는다');
+});
+
+test('마지막 카드는 하던 사람에게 내 나라로 돌아가자고 한다', () => {
+  const end = STEPS.at(-1);
+  assert.deepEqual(cardOf(end, false), { text: '연습이 끝났어요. 이제 진짜 수도를 골라 주세요.', button: '게임 시작하기' });
+  assert.deepEqual(cardOf(end, true), { text: '연습이 끝났어요. 이제 내 나라로 돌아갈게요.', button: '내 나라로 돌아가기' });
+  assert.equal(cardOf(STEPS[0], true).text, STEPS[0].text);
 });
 
 // 화면 요소 흉내: names는 자기와 부모에 붙은 이름표
@@ -175,7 +178,7 @@ test('가리킬 곳의 이름표가 실제 화면에 모두 있다', async () =>
 
 test('튜토리얼 문구는 존댓말이고 이모티콘이 없다', () => {
   for (const s of STEPS) {
-    for (const t of [s.text, s.again].filter(Boolean)) {
+    for (const t of [cardOf(s, false).text, cardOf(s, true).text]) {
       assert.match(t, /요\.$/, s.id);
       assert.doesNotMatch(t, /\p{Extended_Pictographic}/u, s.id);
     }
@@ -188,12 +191,12 @@ test('설정에서 튜토리얼을 다시 볼 수 있다', async () => {
   const { default: Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
   const { Game } = await vite.ssrLoadModule('/src/game.js');
   const html = renderToString(React.createElement(Game.Provider, { value: { me: g.do('a', 'me'), act() {}, toast() {}, startTutorial() {} } }, React.createElement(Settings)));
-  assert.match(html, /튜토리얼 보기/);
+  assert.match(html, />튜토리얼 다시 보기</);
 });
 
 test('튜토리얼 중의 알림은 누를 버튼을 가리지 않게 안내 창 안에 나온다', async () => {
   const { default: Tutorial } = await vite.ssrLoadModule('/src/components/Tutorial.jsx');
-  const html = renderToString(React.createElement(Tutorial, { step: STEPS[0], text: STEPS[0].text, note: '139 TD에 땅을 샀어요.', mapRef: { current: null } }));
+  const html = renderToString(React.createElement(Tutorial, { step: STEPS[0], started: false, note: '139 TD에 땅을 샀어요.', mapRef: { current: null } }));
   assert.match(html, /<div class="tut-card[^>]*><p class="[^"]*"[^>]*>139 TD에 땅을 샀어요\.<\/p>/);
   assert.match(fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8'), /\{message && !task && <p/);
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, HOME, HOUR, T0, fails, give, join, kst, newGame, ring, step } from './helper.js';
+import { DAY, HOME, HOUR, T0, fails, give, join, kst, land, newGame, ring, step } from './helper.js';
+import { Game } from '../src/game.js';
 
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
 
@@ -297,4 +298,30 @@ test('저장하기 전에 바뀐 설정으로 미리 계산해 본다', () => {
   assert.equal(g.do('a', 'me').nation.policy.taxes.income, 20, '저장되지 않는다');
   p.taxes.income = 51;
   fails(() => g.do('a', 'preview', { policy: p }), /범위/);
+});
+
+test('튜토리얼을 봤다는 표시는 계정에 남고, 나라의 다른 것은 건드리지 않는다', () => {
+  const g = newGame();
+  join(g, 'a', HOME); join(g, 'b');
+  assert.equal(g.do('a', 'me').nation.tutorialDone, false);
+  const before = g.do('a', 'me');
+  const after = g.do('a', 'tutorialDone');
+  assert.equal(after.nation.tutorialDone, true);
+  assert.deepEqual({ ...after, nation: { ...after.nation, tutorialDone: false } }, before);
+  g.nextDay();
+  assert.equal(g.do('a', 'me').nation.tutorialDone, true, '다른 기기나 다음 날에도 그대로다');
+  assert.equal(g.do('b', 'me').nation.tutorialDone, false, '다른 사람에게는 영향이 없다');
+  fails(() => g.do('c', 'tutorialDone'), /먼저 이름을/);
+});
+
+test('튜토리얼 표시가 없던 때의 저장소를 켜도 나라는 그대로고, 모두 아직 안 본 것으로 시작한다', () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  g.set('a', { treasury: 4321.5 });
+  g.sql('ALTER TABLE nations DROP COLUMN tutorial_done');
+  const old = g.nation('a');
+  const exec = (s) => s.split(';').filter((x) => x.trim()).forEach((x) => g.sql(x));
+  const now = new Game({ sql: g.sql, exec, atomic: g.atomic, land, rand: () => 0 }, g.now);
+  assert.deepEqual({ ...now.nation('a') }, { ...old, tutorial_done: 0 });
+  assert.equal(now.handle({ uid: 'a', op: 'me' }, g.now).nation.tutorialDone, false);
 });

@@ -66,7 +66,7 @@ export class Game {
     if (typeof body.uid !== 'string' || !body.uid) fail('로그인이 필요해요.', 401);
     if (Object.hasOwn(admin.ops, body.op)) {
       if (body.admin !== true) fail('관리자만 할 수 있어요.', 403);
-    } else if (!READS.has(body.op) && body.op !== 'seenAlerts') admin.checkSuspended(this, body.uid, now); // 정지돼도 보기와 기록 삭제는 할 수 있다
+    } else if (!READS.has(body.op) && !['seenAlerts', 'tutorialDone'].includes(body.op)) admin.checkSuspended(this, body.uid, now); // 정지돼도 보기와 기록 삭제는 할 수 있다
     return this.atomic(() => {
       this.catchUp(now);
       const extra = op(this, body.uid, body, now);

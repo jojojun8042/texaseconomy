@@ -10,7 +10,7 @@ import { auth, DEV_UID } from './firebase.js';
 import { Game } from './game.js';
 import { syncText } from './money.js';
 import { practiceServer } from './practice.js';
-import { cellAllowed, finishTutorial, STEPS, wantsTutorial } from './tutorial.js';
+import { cellAllowed, STEPS, wantsTutorial } from './tutorial.js';
 import { mapLabels } from './relations.js';
 import { amount, cellTitle, haltText, shortCount, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
@@ -46,7 +46,8 @@ export default function App() {
   const [user, setUser] = useState(DEV_UID ? { uid: DEV_UID } : undefined);
   const [land, setLand] = useState(null);
   const [error, setError] = useState('');
-  const [practice, setPractice] = useState(null); // 튜토리얼을 하는 동안의 { api, again }
+  const [practice, setPractice] = useState(null); // 튜토리얼을 하는 동안의 { api, started }
+  const [seen, setSeen] = useState(null); // 방금 튜토리얼을 끝낸 사람. 저장이 늦거나 안 돼도 같은 자리에서 또 뜨지 않게 한다
   useEffect(() => (auth ? onAuthStateChanged(auth, setUser) : undefined), []);
   useEffect(() => {
     fetch(landUrl).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => setLand(decodeLand(b))).catch(() => setError('지도를 불러오지 못했어요. 새로고침해 주세요.'));
@@ -55,11 +56,16 @@ export default function App() {
   if (user === undefined || (user && !land)) return <main className="center"><p className="muted">지도를 펼치는 중이에요.</p></main>;
   if (!user) return <Login land={land} />;
   // 튜토리얼은 같은 화면에 서버 대신 연습 나라를 이어서 보여 준다. 진짜 화면은 그동안 닫혀 있다
-  if (practice) return <Play key="practice" land={land} api={practice.api} tutorial={{ again: practice.again, onEnd: () => { finishTutorial(localStorage); setPractice(null); } }} />;
-  return <Play key={user.uid} land={land} api={server} onTutorial={(again) => setPractice({ api: practiceServer(land), again })} />;
+  const endTutorial = () => {
+    server('tutorialDone').catch(() => {}); // 저장하지 못했으면 다음에 들어올 때 다시 뜬다
+    setSeen(user.uid);
+    setPractice(null);
+  };
+  if (practice) return <Play key="practice" land={land} api={practice.api} tutorial={{ started: practice.started, onEnd: endTutorial }} />;
+  return <Play key={user.uid} land={land} api={server} seen={seen === user.uid} onTutorial={(started) => setPractice({ api: practiceServer(land), started })} />;
 }
 
-function Play({ land, api, tutorial, onTutorial }) {
+function Play({ land, api, tutorial, seen, onTutorial }) {
   const [step, setStep] = useState(0); // 튜토리얼 단계
   const [me, setMe] = useState(null);
   const [world, setWorld] = useState(null);
@@ -170,8 +176,9 @@ function Play({ land, api, tutorial, onTutorial }) {
     else if (step < STEPS.length - 1) setStep(step + 1);
     else tutorial.onEnd();
   };
-  const newcomer = !tutorial && wantsTutorial(me?.nation, localStorage);
-  useEffect(() => { if (newcomer) onTutorial(false); }, [newcomer]); // eslint-disable-line
+  const startTutorial = () => onTutorial(!!me.nation.capital);
+  const unseenTutorial = !tutorial && !seen && wantsTutorial(me?.nation);
+  useEffect(() => { if (unseenTutorial) startTutorial(); }, [unseenTutorial]); // eslint-disable-line
 
   const onSelect = (cell) => {
     if (task && !cellAllowed(task, cell)) return;
@@ -191,11 +198,10 @@ function Play({ land, api, tutorial, onTutorial }) {
   // 1분마다 새 소식을 받아도 적을 글자가 그대로면 지도를 다시 그리지 않게, 글자로 바꿔서 비교한다
   const labelText = me?.nation && world ? JSON.stringify(mapLabels(me, world, now)) : '{}';
   const labels = useMemo(() => JSON.parse(labelText), [labelText]);
-  const startTutorial = () => onTutorial(true);
   const game = useMemo(() => ({ api, startTutorial, me, world, land, way, sea, setSea, now, act, go, show, openNation, choose, reach, setReach, sync, syncing, toast }), [api, me, world, land, way, sea, setSea, now, act, go, show, openNation, choose, reach, sync, syncing, toast]); // eslint-disable-line
 
   if (error && !me) return <main className="center"><div className="register"><p className="banner warn">{error}</p><button className="btn" onClick={() => window.location.reload()}>다시 시도하기</button></div></main>;
-  if (!me || !world || newcomer) return <main className="center"><p className="muted">나라 소식을 가져오는 중이에요.</p></main>;
+  if (!me || !world || unseenTutorial) return <main className="center"><p className="muted">나라 소식을 가져오는 중이에요.</p></main>;
   if (!me.nation) return <><Register onDone={(r) => { takeMe(r); toast(`국고에 ${amount(r.nation.treasury)} TD가 들어왔어요.`); }} /><Notice /></>;
 
   const { nation } = me;
@@ -247,7 +253,7 @@ function Play({ land, api, tutorial, onTutorial }) {
         )}
         {pick && <div className="pickbar"><p><b>{pick.title}</b><span>{pick.chosen.length}칸 골랐어요</span></p><div className="btns"><button className="btn" onClick={() => endPick(null)}>그만두기</button><button className="btn solid" onClick={() => endPick(pick.chosen)}>다 골랐어요</button></div></div>}
         {message && !task && <p key={message.at} className={`toast ${message.bad ? 'bad-toast' : ''}`} role="status">{message.text}</p>}
-        {task ? <Tutorial key={task.id} step={task} text={(tutorial.again && task.again) || task.text} note={message?.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice />}
+        {task ? <Tutorial key={task.id} step={task} started={tutorial.started} note={message?.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice />}
       </div>
     </Game.Provider>
   );

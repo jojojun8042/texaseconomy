@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS nations (
   defense REAL NOT NULL DEFAULT 0, printed_day TEXT NOT NULL DEFAULT '',
   study_ms REAL NOT NULL DEFAULT 0, invest REAL NOT NULL DEFAULT 0,
   last_sync INTEGER NOT NULL, last_seen INTEGER NOT NULL, seen_alert INTEGER NOT NULL DEFAULT 0, report TEXT,
+  tutorial_done INTEGER NOT NULL DEFAULT 0,
   suspended_from INTEGER NOT NULL DEFAULT 0, suspended_until INTEGER NOT NULL DEFAULT 0, suspend_reason TEXT NOT NULL DEFAULT '', given TEXT NOT NULL DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS cells (
@@ -59,6 +60,7 @@ CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at I
 // 표를 만든 뒤에 생긴 칸들. 옛 저장소에는 없어서 더해 준다
 export const ADDED = [
   ['cells', 'ports', 'INTEGER NOT NULL DEFAULT 0'],
+  ['nations', 'tutorial_done', 'INTEGER NOT NULL DEFAULT 0'],
   ['nations', 'suspended_from', 'INTEGER NOT NULL DEFAULT 0'],
   ['nations', 'suspended_until', 'INTEGER NOT NULL DEFAULT 0'],
   ['nations', 'suspend_reason', "TEXT NOT NULL DEFAULT ''"],

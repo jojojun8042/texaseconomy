@@ -247,7 +247,7 @@ test('정지된 사람은 보기와 기록 삭제만 할 수 있고, 풀리면 �
   assert.deepEqual(me.suspended, { until: g.now + 3 * DAY, reason: '꾸민 공부 기록', forever: false });
   assert.match(lastAlert(g, 'a').text, /3일.*정지.*꾸민 공부 기록/);
   for (const [op, body] of [['deposit', { amount: 1 }], ['buyLand', { cell: step(1) }], ['rename', { nick: '몰래' }], ['sync', { logs: [] }]]) assert.throws(() => g.do('a', op, body), (e) => e.status === 403 && /정지/.test(e.message), op);
-  g.do('a', 'world'); g.do('a', 'study', { on: true }); g.do('a', 'seenAlerts', { id: 1 }); g.do('a', 'ranking', { kind: 'week' });
+  g.do('a', 'world'); g.do('a', 'study', { on: true }); g.do('a', 'seenAlerts', { id: 1 }); g.do('a', 'tutorialDone'); g.do('a', 'ranking', { kind: 'week' });
   g.do('b', 'deposit', { amount: 1 });
   assert.equal(g.boss('adminHome').totals.suspended, 1);
   g.now += 3 * DAY + 1;
