@@ -8,8 +8,8 @@ import landUrl from '../../../shared/land.bin?url';
 import { cellBonus } from '../../../shared/landmarks.js';
 import { GRADES } from '../../../shared/market.js';
 import { api } from '../api.js';
-import { editOf, INDEX, MONEY, PEOPLE, startForm } from '../adminForm.js';
-import { ago, amount, cellTitle, count, dateText, dayText, duration, percent, signed, td, timeText } from '../util.js';
+import { editOf, INDEX, MONEY, PEOPLE, startForm, studyText } from '../adminForm.js';
+import { ago, amount, cellTitle, count, dateText, dayText, percent, signed, td, timeText } from '../util.js';
 import { LogList } from './Admin.jsx';
 import { Empty, IndexBar, Num, Rows, Section, Swatch, Tabs } from './Ui.jsx';
 
@@ -82,10 +82,10 @@ function Info({ d }) {
         <Rows list={[...loans.bank.map((l) => [`은행 대출 ${td(l.amount)}`, `${dateText(l.dueAt)}까지${l.late ? `, 연체 ${l.late}일` : ''}`]), ...loans.owe.map((l) => [`${l.from.nick}에서 빌린 ${td(l.amount)}`, `${dateText(l.dueAt)}까지`]), ...loans.lent.map((l) => [`${l.to.nick}에 빌려준 ${td(l.amount)}`, `${dateText(l.dueAt)}까지`]), ['주식', stocks.holdings.length ? `${stocks.holdings.length}종목` : '없음'], ['기다리는 주문', `${stocks.orders.filter((o) => o.state === 'wait').length}개`]]} />
       </Section>
       <Section title="날마다 공부한 시간" side={<span className="muted small">최근 40일</span>}>
-        {study.days.length ? <ul className="admin-days">{study.days.slice(0, 14).map((x) => <li key={x.day}><span>{dayText(x.day)}</span><i><i className={x.ms >= 11 * HOUR ? 'hot' : ''} style={{ width: percent(x.ms / most) }} /></i><b>{duration(x.ms)}</b></li>)}</ul> : <Empty>돈으로 바꾼 공부 기록이 없어요.</Empty>}
+        {study.days.length ? <ul className="admin-days">{study.days.slice(0, 14).map((x) => <li key={x.day}><span>{dayText(x.day)}</span><i><i className={x.ms >= 11 * HOUR ? 'hot' : ''} style={{ width: percent(x.ms / most) }} /></i><b>{studyText(x.ms)}</b></li>)}</ul> : <Empty>돈으로 바꾼 공부 기록이 없어요.</Empty>}
       </Section>
       <Section title="공부 기록" side={<span className="muted small">최근 40개</span>}>
-        {study.sessions.length ? <ul className="list admin-long">{study.sessions.map((x) => <li key={x.s} className="ledger"><span>{timeText(x.s)}부터 {timeText(x.e)}까지</span><b className={x.e - x.s >= 5.5 * HOUR ? 'bad' : ''}>{duration(x.e - x.s)}</b></li>)}</ul> : <Empty>기록이 없어요.</Empty>}
+        {study.sessions.length ? <ul className="list admin-long">{study.sessions.map((x) => <li key={x.s} className="ledger"><span>{timeText(x.s)}부터 {timeText(x.e)}까지</span><b className={x.e - x.s >= 5.5 * HOUR ? 'bad' : ''}>{studyText(x.e - x.s)}</b></li>)}</ul> : <Empty>기록이 없어요.</Empty>}
       </Section>
       <Section title="국고 내역" side={<span className="muted small">최근 60개</span>}>
         <ul className="list admin-long">{info.ledger.map((l, i) => <li key={i} className="ledger"><span>{l.reason}<small>{timeText(l.at)}</small></span><b className={l.delta < 0 ? 'bad' : 'good'}>{signed(l.delta)}<small>{td(l.balance)}</small></b></li>)}</ul>

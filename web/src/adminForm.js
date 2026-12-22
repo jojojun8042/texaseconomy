@@ -27,3 +27,9 @@ export function editOf(values, form, now) {
     lines: changed.map(([k, name, text]) => [name, text(start[k]), text(next[k])]),
   };
 }
+
+// 공부한 시간. 날로 바꾸지 않고 시간과 분으로 적는다
+export function studyText(ms) {
+  const m = Math.round(ms / 60000);
+  return [m >= 60 && `${Math.floor(m / 60)}시간`, (m % 60 > 0 || !m) && `${m % 60}분`].filter(Boolean).join(' ');
+}

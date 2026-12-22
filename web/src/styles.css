@@ -181,7 +181,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; al
 .halt { position: absolute; z-index: 1; top: 12px; left: 12px; right: 12px; max-width: 640px; }
 .tag.amber { background: var(--warn-bg); color: var(--warn); }
 .admin { min-height: 100dvh; background: var(--paper); }
-.admin-top { background: var(--head); color: var(--on-head); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: calc(10px + env(safe-area-inset-top)) max(20px, calc((100vw - 1160px) / 2)) 10px; }
+.admin-top { background: var(--head); color: var(--on-head); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: calc(10px + env(safe-area-inset-top)) max(20px, calc(50% - 580px)) 10px; }
 .admin-top h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; } .admin-top nav { display: flex; gap: 18px; } .admin-top nav > * { color: var(--on-head); text-decoration: none; min-height: 44px; display: flex; align-items: center; white-space: nowrap; }
 .admin-top :focus-visible { outline-color: var(--gold); }
 .admin main { max-width: 1200px; margin: 0 auto; padding: 16px 20px 64px; display: flex; flex-direction: column; gap: 18px; }
@@ -199,6 +199,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; al
 .confirm { display: flex; flex-direction: column; gap: 14px; width: min(480px, calc(100vw - 32px)); } .confirm:not([open]) { display: none; } .notice.confirm ul { margin: 0; } .notice.confirm .btn { width: auto; }
 .confirm table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } .confirm th, .confirm td { text-align: left; font-weight: 400; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); } .confirm thead th { color: var(--muted); font-size: .8125rem; } .confirm blockquote { margin: 0; background: var(--soft); border-radius: 6px; padding: 12px; }
 @media (max-width: 899px) {
+  .admin-table th:first-child { white-space: normal; min-width: 136px; } .admin-table th:first-child .tag { margin: 0 4px 4px 0; }
   .admin main { padding: 12px 16px 48px; } .admin-top { padding-left: 16px; padding-right: 16px; } .admin-top h1 { font-size: 1.0625rem; } .admin-top nav { gap: 14px; font-size: .875rem; }
   .admin-sum { grid-template-columns: 1fr 1fr; } .admin-land { grid-template-columns: minmax(0, 1fr); } .admin-map { height: 46vh; } .admin-grid { grid-template-columns: 1fr 1fr; } .admin-filter .num { flex: 1 1 140px; }
 }

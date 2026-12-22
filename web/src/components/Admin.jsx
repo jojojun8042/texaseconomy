@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { api } from '../api.js';
 import { auth, DEV_UID } from '../firebase.js';
-import { ago, amount, count, dayText, duration, shortCount, timeText } from '../util.js';
+import { studyText } from '../adminForm.js';
+import { ago, amount, count, dayText, shortCount, timeText } from '../util.js';
 import AdminNation, { Confirm, FLAGS } from './AdminNation.jsx';
 import { Empty, Section, Swatch, Tabs } from './Ui.jsx';
 
@@ -38,7 +39,7 @@ export function Home({ data, onOpen }) {
             <tbody>{shown.map((n) => (
               <tr key={n.id} onClick={() => onOpen(n.id)}>
                 <th scope="row"><button className="link" onClick={() => onOpen(n.id)}><Swatch hue={n.hue} />{n.nick}</button><Marks n={n} /></th>
-                <td>{amount(Math.round(n.treasury))}</td><td>{count(n.pop)}</td><td>{count(n.cells)}</td><td>{amount(Math.round(n.weekGdp))}</td><td>{n.weekMs ? duration(n.weekMs) : '-'}</td><td>{ago(n.lastSeen, now)}</td>
+                <td>{amount(Math.round(n.treasury))}</td><td>{count(n.pop)}</td><td>{count(n.cells)}</td><td>{amount(Math.round(n.weekGdp))}</td><td>{n.weekMs ? studyText(n.weekMs) : '-'}</td><td>{ago(n.lastSeen, now)}</td>
               </tr>
             ))}</tbody>
           </table></div>
