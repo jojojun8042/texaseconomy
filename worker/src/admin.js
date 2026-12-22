@@ -51,6 +51,21 @@ function adminUnsuspend(g, uid, { id }, now) {
   return adminNation(g, uid, { id: n.uid }, now);
 }
 
+// 정지 중에 게임 기록을 지우면 회원 식별값과 끝나는 때만 남긴다. 영구 정지는 지운 날부터 1년이다
+export function keepBar(g, n, now) {
+  if (n.suspended_until > now) g.run('INSERT OR REPLACE INTO barred (uid, until) VALUES (?, ?)', n.uid, Math.min(n.suspended_until, now + 365 * DAY));
+}
+
+// 다시 가입하면 남은 정지를 새 나라에 옮겨 적는다
+export function resumeBar(g, uid, now) {
+  const bar = g.one('SELECT until FROM barred WHERE uid = ?', uid);
+  if (!bar) return;
+  g.run('UPDATE nations SET suspended_from = ?, suspended_until = ?, suspend_reason = ? WHERE uid = ?', now, bar.until, '정지 중에 게임 기록을 지우고 다시 가입했어요', uid);
+  g.run('DELETE FROM barred WHERE uid = ?', uid);
+}
+
+export const dropBars = (g, now) => g.run('DELETE FROM barred WHERE until <= ?', now);
+
 // ---------- 기록 ----------
 
 // extra에는 누구인지 알 수 있는 것(칸, 이름, 보낸 글)을 따로 담는다. 개인정보처리방침이 바뀌기 전에는 어느 나라인지 남기지 않는다

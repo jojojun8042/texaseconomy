@@ -15,7 +15,7 @@ import { stockInfo } from './stocks.js';
 import { clanInfo, leaveClan } from './clans.js';
 import { weekGdp } from './ranking.js';
 import { portInfo } from './ports.js';
-import { forgetNation, suspension } from './admin.js';
+import { forgetNation, keepBar, resumeBar, suspension } from './admin.js';
 
 const PROTECT = 7 * DAY;
 export const RESTING = 7 * DAY;
@@ -40,6 +40,7 @@ function register(g, uid, { nick, legacy }, now) {
   g.setMeta('joined', count + 1);
   g.run('INSERT INTO nations (uid, nick, hue, joined_at, ix, policy, last_sync, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     uid, nick, hueOf(count), now, JSON.stringify(START_INDICES), JSON.stringify(DEFAULT_POLICY), now, now);
+  resumeBar(g, uid, now);
   g.pay(uid, START_MONEY, '시작 예산', now);
   const bonus = legacyTD(legacy);
   if (bonus > 0 && !g.one('SELECT uid FROM legacy WHERE uid = ?', uid)) {
@@ -222,7 +223,9 @@ function tutorialDone(g, uid) {
 }
 
 function deleteAccount(g, uid, _, now) {
-  if (!g.nation(uid)) return { ok: true };
+  const n = g.nation(uid);
+  if (!n) return { ok: true };
+  keepBar(g, n, now);
   for (const w of g.all("SELECT * FROM wars WHERE state != 'over' AND (a = ? OR b = ?)", uid, uid)) endWar(g, w, 'gone', null, now);
   if (g.one('SELECT clan FROM clan_members WHERE uid = ?', uid)) leaveClan(g, uid, now);
   for (const l of g.all("SELECT * FROM loans WHERE uid = ? OR lender = ?", uid, uid)) for (const c of JSON.parse(l.cells)) g.run('UPDATE cells SET pledged = 0 WHERE cell = ? AND pledged = ?', c, l.id);

@@ -59,6 +59,7 @@ export class Game {
       settleDay(this, next);
       this.setMeta('settled', next);
     }
+    admin.dropBars(this, now);
   }
 
   handle(body, now) {

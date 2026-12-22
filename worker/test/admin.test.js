@@ -279,6 +279,51 @@ test('정지된 동안 공부한 시간은 풀린 뒤에도 돈이 되지 않는
   assert.equal(r.synced.ms, 1.5 * HOUR);
 });
 
+test('정지 중에 기록을 지우고 다시 가입해도 남은 기간 동안 정지가 이어진다', () => {
+  const g = setup();
+  g.boss('adminSuspend', { id: 'a', days: 3, reason: '꾸민 공부 기록' });
+  const until = g.now + 3 * DAY;
+  g.now += DAY;
+  g.do('a', 'deleteAccount');
+  assert.deepEqual(g.all('SELECT * FROM barred').map((r) => ({ ...r })), [{ uid: 'a', until }], '식별값과 끝나는 때만 남긴다');
+  g.now += HOUR;
+  const { suspended } = g.do('a', 'register', { nick: '새나라' });
+  assert.equal(suspended.until, until);
+  assert.match(suspended.reason, /다시 가입/);
+  assert.equal(g.all('SELECT * FROM barred').length, 0, '나라에 옮겨 적었으니 표시는 지운다');
+  assert.throws(() => g.do('a', 'capital', { cell: HOME }), (e) => e.status === 403);
+  g.do('a', 'deleteAccount');
+  assert.equal(g.do('a', 'register', { nick: '또나라' }).suspended.until, until, '여러 번 지워도 같다');
+  g.now = until + 1;
+  g.do('a', 'capital', { cell: HOME });
+});
+
+test('영구 정지의 표시는 지운 날부터 1년만 남고, 끝난 표시는 저절로 지워진다', () => {
+  const g = setup();
+  g.boss('adminSuspend', { id: 'a', days: 0, reason: '여러 계정' });
+  g.boss('adminSuspend', { id: 'b', days: 1, reason: 'x' });
+  g.do('a', 'deleteAccount');
+  g.do('b', 'deleteAccount');
+  const at = g.now;
+  assert.equal(g.one("SELECT until FROM barred WHERE uid = 'a'").until, at + 365 * DAY);
+  g.now = at + DAY + 1;
+  g.do('boss', 'me');
+  assert.deepEqual(g.all('SELECT uid FROM barred').map((r) => r.uid), ['a']);
+  g.now = at + 365 * DAY + 1;
+  g.do('boss', 'me');
+  assert.equal(g.all('SELECT * FROM barred').length, 0);
+  assert.equal(g.do('a', 'register', { nick: '새나라' }).suspended, null);
+});
+
+test('정지되지 않았거나 풀린 사람이 지우면 아무 표시도 남기지 않는다', () => {
+  const g = setup();
+  g.boss('adminSuspend', { id: 'a', days: 3, reason: 'x' });
+  g.boss('adminUnsuspend', { id: 'a' });
+  g.do('a', 'deleteAccount');
+  g.do('b', 'deleteAccount');
+  assert.equal(g.all('SELECT * FROM barred').length, 0);
+});
+
 // ---------- 약관과 방침이 바뀌기 전 ----------
 
 test('약관이 바뀌기 전에는 줄이거나 정지할 수 없고, 주는 것은 된다', () => {
