@@ -1,0 +1,35 @@
+name = "texaseconomy-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "study-planner-57356"
+# 구글 시트를 "웹에 게시"해서 나온 CSV 주소. 비어 있으면 주식 시세를 받지 않는다
+SHEET_CSV_URL = ""
+# 이 시각부터는 플래너가 공부 시작과 끝을 알려 준 시간만 돈으로 쳐준다. 플래너가 알려 주게 고친 뒤에 적는다 (예: 2027-01-05T05:00:00+09:00)
+VERIFY_FROM = ""
+
+# 땅 파일(shared/land.bin)을 코드와 함께 올린다
+[[rules]]
+type = "Data"
+globs = ["**/*.bin"]
+fallthrough = true
+
+# 20분마다 시세를 받고, 새벽 5시가 지났으면 정산한다
+[triggers]
+crons = ["*/20 * * * *"]
+
+[[durable_objects.bindings]]
+name = "WORLD"
+class_name = "World"
+
+# 무료 요금제는 SQLite를 쓰는 Durable Object만 만들 수 있다
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["World"]
+
+# 처음 가입할 때 텍사스 랜드에서 가지고 있던 것을 읽는다 (읽기만 한다)
+[[services]]
+binding = "LAND"
+service = "texasland-api"

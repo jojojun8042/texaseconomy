@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { START_INDICES } from './indices.js';
+import { dailyMoney, facilityIncome, gdpOf, nextCpi, printMoney, softBonus, tourismIncome, cleanPolicy, DEFAULT_POLICY } from './economy.js';
+
+const base = (over = {}) => ({ pop: 500, soldiers: 0, indices: { ...START_INDICES }, taxes: { income: 20, corp: 15, vat: 10, tariff: 5 }, taxBoost: 0, ...over });
+const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
+
+test('국민 생산과 세금은 기획서의 예시와 같다', () => {
+  const m = dailyMoney(base());
+  near(m.production, 100);
+  near(m.income, 12);
+  near(m.corp, 6);
+  near(m.vat, 3.84);
+  near(m.tax, 21.84);
+});
+
+test('군인은 일하지 않는다', () => near(dailyMoney(base({ soldiers: 100 })).production, 80));
+
+test('행복과 치안이 세금을 바꾼다', () => {
+  const tax = (o, x = {}) => dailyMoney(base({ indices: { ...START_INDICES, ...o }, ...x })).tax;
+  near(tax({ happy: 70 }), 21.84 * 1.05);
+  near(tax({ happy: 29 }), 21.84 * 0.8);
+  near(tax({ safety: 29 }), 21.84 * 0.9);
+  near(tax({}, { taxBoost: 0.05 }), 21.84 * 1.05);
+});
+
+test('시설은 칸마다 랜드마크 배율을 받고 지수에 따라 달라진다', () => {
+  const cells = [{ farms: 1, factories: 1, prod: 0, factory: 0 }, { farms: 0, factories: 2, prod: 0.2, factory: 0.3 }];
+  const ix = { ...START_INDICES };
+  near(facilityIncome(cells, ix), 40 + 60 * 1.5);
+  near(facilityIncome(cells, { ...ix, health: 70, edu: 70 }), 130 * 1.05 * 1.1);
+  near(facilityIncome(cells, { ...ix, health: 29, edu: 29 }), 130 * 0.8 * 0.9);
+  near(facilityIncome([{ farms: 2, factories: 0, prod: 0, factory: 0 }], { ...ix, env: 14 }), 10);
+});
+
+test('국방, 관광 예산은 기준액이 인구 × 0.05다', () => {
+  near(softBonus(25, 500, 0.5), 0.5 * (1 - Math.exp(-1)));
+  assert.equal(softBonus(0, 500, 0.3), 0);
+  assert.ok(softBonus(1e9, 500, 0.3) <= 0.3);
+});
+
+test('관광 수입은 예산, 공항, 치안을 곱한다', () => {
+  near(tourismIncome({ base: 100, budget: 0, pop: 500, airport: 0, safety: 60 }), 100);
+  near(tourismIncome({ base: 100, budget: 0, pop: 500, airport: 0.2, safety: 70 }), 144);
+  near(tourismIncome({ base: 100, budget: 0, pop: 500, airport: 0, safety: 29 }), 50);
+});
+
+test('물가는 금리와 부가세로 움직이고 100 쪽으로 돌아간다', () => {
+  near(nextCpi(100, { rate: 3, vat: 10 }), 100);
+  near(nextCpi(100, { rate: 0, vat: 10 }), 100.9);
+  near(nextCpi(100, { rate: 10, vat: 10 }), 97.9);
+  near(nextCpi(100, { rate: 3, vat: 20 }), 102);
+  near(nextCpi(120, { rate: 3, vat: 10 }), 118);
+  assert.equal(nextCpi(200, { rate: 0, vat: 20 }) <= 200, true);
+  assert.equal(nextCpi(90, { rate: 10, vat: 0 }), 90);
+});
+
+test('화폐 발행은 국고의 10%까지, 1%마다 물가 1', () => {
+  assert.deepEqual(printMoney(1000, 100, 50), { amount: 50, cpi: 105 });
+  assert.deepEqual(printMoney(1000, 100, 100), { amount: 100, cpi: 110 });
+  assert.equal(printMoney(1000, 100, 101), null);
+  assert.equal(printMoney(1000, 100, 0), null);
+});
+
+test('GDP는 투자 수익을 절반만 넣고 물가로 나눈다', () => {
+  const g = gdpOf({ study: 200, production: 100, facility: 40, tourism: 10, invest: 20, cpi: 125 });
+  near(g.nominal, 360);
+  near(g.real, 288);
+  assert.equal(gdpOf({ study: 0, production: 0, facility: 0, tourism: 0, invest: -50, cpi: 100 }).real, 0);
+});
+
+test('설정값은 정해진 범위 안에서만 받는다', () => {
+  assert.deepEqual(cleanPolicy(DEFAULT_POLICY), DEFAULT_POLICY);
+  const p = structuredClone(DEFAULT_POLICY);
+  for (const [path, bad] of [['taxes.income', 51], ['taxes.corp', 41], ['taxes.vat', 21], ['taxes.tariff', 31], ['taxes.income', -1], ['rate', 11], ['budgets.welfare', -1], ['budgets.welfare', 'abc'], ['rate', null]]) {
+    const q = structuredClone(p);
+    const [a, b] = path.split('.');
+    if (b) q[a][b] = bad; else q[a] = bad;
+    assert.equal(cleanPolicy(q), null, path);
+  }
+  assert.equal(cleanPolicy(null), null);
+});

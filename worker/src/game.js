@@ -1,0 +1,127 @@
+// 게임 세계 하나. 모든 행동이 여기를 차례로 지나가서, 두 사람이 같은 땅을 동시에 사도 꼬이지 않는다.
+// 저장소는 밖에서 받는다. 운영에서는 Cloudflare Durable Object, 시험에서는 node의 SQLite다.
+import { josa } from '../../shared/josa.js';
+import { SCHEMA } from './schema.js';
+import { DAY, dayStart } from '../../shared/time.js';
+import * as nation from './nation.js';
+import * as lands from './lands.js';
+import * as bank from './bank.js';
+import * as diplomacy from './diplomacy.js';
+import * as wars from './wars.js';
+import * as stocks from './stocks.js';
+import * as clans from './clans.js';
+import * as ranking from './ranking.js';
+import { effectsOf, settleDay } from './settle.js';
+
+// 플레이어에게 그대로 보여 줘도 되는 오류
+export class GameError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+export const fail = (message, status) => { throw new GameError(message, status); };
+
+const OPS = { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops };
+// 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
+const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
+
+export class Game {
+  // store: { sql(질의, ...값) → 줄 목록, exec(여러 문장), atomic(함수) }
+  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity }, now) {
+    Object.assign(this, { sql, atomic, land, rand, verifyFrom });
+    exec(SCHEMA);
+    if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
+  }
+
+  all(query, ...args) { return this.sql(query, ...args); }
+  one(query, ...args) { return this.sql(query, ...args)[0] || null; }
+  run(query, ...args) { this.sql(query, ...args); }
+
+  meta(k) {
+    const r = this.one('SELECT v FROM meta WHERE k = ?', k);
+    return r ? r.v : null;
+  }
+  setMeta(k, v) { this.run('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, String(v)); }
+
+  // 지도에 보이는 것이 바뀌면 번호를 올린다. 화면은 이 번호가 그대로면 지도를 다시 받지 않는다
+  bump() { this.setMeta('version', Number(this.meta('version') || 0) + 1); }
+
+  // 밀린 새벽 5시 정산을 하루씩 모두 한다
+  catchUp(now) {
+    for (let next = Number(this.meta('settled')) + DAY; next <= now; next += DAY) {
+      settleDay(this, next);
+      this.setMeta('settled', next);
+    }
+  }
+
+  handle(body, now) {
+    const op = Object.hasOwn(OPS, body.op) ? OPS[body.op] : fail('알 수 없는 요청이에요.');
+    if (typeof body.uid !== 'string' || !body.uid) fail('로그인이 필요해요.', 401);
+    return this.atomic(() => {
+      this.catchUp(now);
+      const extra = op(this, body.uid, body, now);
+      return READS.has(body.op) ? extra : { ...nation.ops.me(this, body.uid, body, now), ...extra };
+    });
+  }
+
+  // ---------- 나라 ----------
+
+  nation(uid) { return this.one('SELECT * FROM nations WHERE uid = ?', uid); }
+
+  // 이름을 정한 나라
+  named(uid) { return this.nation(uid) || fail('먼저 이름을 정해 주세요.', 403); }
+
+  // 수도까지 정해서 게임 중인 나라
+  started(uid) {
+    const n = this.named(uid);
+    return n.capital ? n : fail('먼저 지도에서 수도를 정해 주세요.', 403);
+  }
+
+  // 상대 나라
+  other(uid, id) {
+    const n = this.nation(String(id || ''));
+    if (!n || !n.capital) fail('그런 나라가 없어요.');
+    if (n.uid === uid) fail('내 나라에는 할 수 없어요.');
+    return n;
+  }
+
+  // 지금 받는 랜드마크 효과
+  effects(uid, now) { return effectsOf(this, uid, now); }
+
+  // 국고에 돈을 넣는다(+), 뺀다(-)
+  pay(uid, delta, reason, now) {
+    if (!delta) return;
+    const balance = Math.max(0, this.nation(uid).treasury + delta);
+    this.run('UPDATE nations SET treasury = ? WHERE uid = ?', balance, uid);
+    this.run('INSERT INTO ledger (uid, at, delta, reason, balance) VALUES (?, ?, ?, ?, ?)', uid, now, delta, reason, balance);
+  }
+
+  // 돈이 있는지 확인하고 쓴다
+  spend(uid, cost, reason, now) {
+    if (this.nation(uid).treasury < cost - 1e-6) fail(`국고가 부족해요. ${Math.ceil(cost).toLocaleString('en-US')} TD가 필요해요.`);
+    this.pay(uid, -cost, reason, now);
+  }
+
+  alert(uid, kind, text, now, cell = null) {
+    this.run('INSERT INTO alerts (uid, at, kind, text, cell) VALUES (?, ?, ?, ?, ?)', uid, now, kind, text, cell);
+  }
+
+  nick(uid) {
+    const n = this.nation(uid);
+    return n ? n.nick : '사라진 나라';
+  }
+}
+
+// ---------- 요청 값 확인 ----------
+
+export const integer = (v, name, min, max) => {
+  const n = typeof v === 'number' ? v : NaN;
+  return Number.isInteger(n) && n >= min && n <= max ? n : fail(`${josa(name, '은', '는')} ${min.toLocaleString('en-US')}~${max.toLocaleString('en-US')} 사이의 정수로 적어 주세요.`);
+};
+// 돈은 소수점 둘째 자리까지
+export const money = (v, name = '금액', max = 1e9) => {
+  const n = typeof v === 'number' ? Math.round(v * 100) / 100 : NaN;
+  return n > 0 && n <= max ? n : fail(`${name}을 0보다 큰 숫자로 적어 주세요.`);
+};
+export const cellList = (v, max = 50) => (Array.isArray(v) && v.length <= max ? [...new Set(v.map(String))] : fail('칸 목록이 올바르지 않아요.'));
