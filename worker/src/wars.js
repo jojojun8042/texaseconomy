@@ -9,6 +9,7 @@ import { fitPeople, heldCells, priceOf, transfer } from './lands.js';
 import { emergencyLoan, grade } from './bank.js';
 import { hasTreaty, lordOf, makeVassal, sign } from './diplomacy.js';
 import { sameClan } from './clans.js';
+import { cancelPasses, seawayOf } from './ports.js';
 
 const PEACE_ANSWER = 12 * HOUR;
 const PEACE_PER_DAY = 3;
@@ -18,6 +19,12 @@ const openWars = (g, uid) => g.all("SELECT * FROM wars WHERE state != 'over' AND
 const enemyOf = (w, uid) => (w.a === uid ? w.b : w.a);
 const landOf = (g, uid) => g.all('SELECT cell FROM cells WHERE owner = ?', uid).map((c) => c.cell);
 const occupied = (g, w, uid) => g.all('SELECT cell FROM cells WHERE war = ? AND occupier = ?', w.id, uid).map((c) => c.cell);
+
+// 공격할 수 있는 상대 칸: 붙은 칸과, 내 항구에서 배로 갈 수 있는 칸
+function frontier(g, uid, mine, theirs, now) {
+  const sea = seawayOf(g, uid, now, { war: true });
+  return [...new Set([...borderCells(mine, theirs), ...[...theirs].filter(sea)])];
+}
 
 // 전쟁 중인 국경에서 2칸 이내의 칸들
 export function warZone(g) {
@@ -40,7 +47,7 @@ function declare(g, uid, { to }, now) {
   if (lordOf(g, uid, now)) fail('속국은 선전포고할 수 없어요.');
   const lord = lordOf(g, b.uid, now);
   if (lord && lord.lord === uid) fail('내 속국에는 선전포고할 수 없어요.');
-  if (!borderCells(new Set(landOf(g, uid)), new Set(landOf(g, b.uid))).length) fail('내 칸과 붙은 칸이 있는 나라에만 선전포고할 수 있어요.');
+  if (!frontier(g, uid, new Set(landOf(g, uid)), new Set(landOf(g, b.uid)), now).length) fail('내 칸과 붙은 나라나, 내 항구에서 배로 갈 수 있는 나라에만 선전포고할 수 있어요.');
   if (n.treasury < DECLARE_MONEY) fail('국고에 500 TD 이상 있어야 선전포고할 수 있어요.');
   if (openWars(g, uid).length >= MAX_WARS) fail('전쟁은 한 번에 2개까지만 할 수 있어요.');
   if (openWars(g, b.uid).length >= MAX_WARS) fail('상대 나라가 이미 전쟁을 2개 하고 있어요.');
@@ -51,6 +58,7 @@ function declare(g, uid, { to }, now) {
   }
   const trade = hasTreaty(g, 'trade', uid, b.uid, now);
   if (trade) g.run('DELETE FROM treaties WHERE id = ?', trade.id);
+  cancelPasses(g, uid, b.uid);
   const ix = JSON.parse(n.ix);
   ix.happy = Math.max(10, ix.happy - DECLARE_HAPPY);
   g.run('UPDATE nations SET ix = ? WHERE uid = ?', JSON.stringify(ix), uid);
@@ -137,7 +145,7 @@ function strike(g, w, at, df, r, day, T) {
     const theirs = heldCells(g, df.uid);
     taken = pickTargets({
       mine, held, enemy: new Set([...theirs.map((c) => c.cell), ...lost]), capital: loser.capital, forts: new Set(theirs.filter((c) => c.forts).map((c) => c.cell)),
-      wish: at.wish, ratio: r.ratio, count: r.cells, value: (c) => priceOf(g, c) + (lost.has(c) ? 1e9 : 0),
+      wish: at.wish, ratio: r.ratio, count: r.cells, value: (c) => priceOf(g, c) + (lost.has(c) ? 1e9 : 0), sea: seawayOf(g, at.uid, T, { war: true }),
     });
     for (const c of taken) {
       if (lost.has(c)) g.run('UPDATE cells SET occupier = NULL, war = 0 WHERE cell = ?', c);
@@ -333,7 +341,7 @@ export function warsOf(g, uid, now) {
     return {
       id: w.id, state: w.state, startAt: w.start_at, rounds: w.rounds, attacker: w.a === uid, with: { id: foe, nick: g.nick(foe) },
       plan: plan && { ...plan, wish: JSON.parse(plan.wish) }, free: Math.max(0, g.nation(uid).soldiers - busyElsewhere(g, uid, w.id)),
-      border: borderCells(mine, targets), held: occupied(g, w, uid), lost: occupied(g, w, foe), losing: lose === null ? null : lose === uid ? 'me' : 'you',
+      border: frontier(g, uid, mine, targets, now), held: occupied(g, w, uid), lost: occupied(g, w, foe), losing: lose === null ? null : lose === uid ? 'me' : 'you',
       help: g.all('SELECT uid, n FROM war_help WHERE war = ? AND side = ?', w.id, uid).map((h) => ({ nick: g.nick(h.uid), n: h.n })),
       battles: g.all('SELECT * FROM battles WHERE war = ? ORDER BY id DESC LIMIT 14', w.id).map((b) => ({ day: b.day, mine: b.attacker === uid, win: !!b.win, ...JSON.parse(b.info) })),
       offers: g.all("SELECT * FROM peace WHERE war = ? AND state = 'offer' AND at > ? ORDER BY id DESC", w.id, now - PEACE_ANSWER).map((o) => ({ id: o.id, mine: o.uid === uid, at: o.at, until: o.at + PEACE_ANSWER, terms: JSON.parse(o.terms) })),

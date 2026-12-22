@@ -4,6 +4,8 @@
 // 파일 모양 (모두 2바이트 정수): [첫 줄 번호, 줄 수] 줄마다 [구간 수, (시작 열, 칸 수)...]
 // 그 뒤에 칸마다 1바이트씩 땅값 단계(0~63)가 같은 순서로 이어진다.
 
+import { STEPS } from './hex.js';
+
 export const LEVELS = 64;
 const MIN_PRICE = 50;
 const MAX_PRICE = 5000;
@@ -70,10 +72,40 @@ export function decodeLand(data) {
   // "+3_4"나 "3.0_4"처럼 같은 칸을 다르게 적은 이름은 받지 않는다
   const has = (cell) => /^(0|-?[1-9]\d*)_(0|-?[1-9]\d*)$/.test(cell) && index(cell) >= 0;
   const level = (cell) => (has(cell) ? bytes[base + index(cell)] : null);
+
+  // 이어진 구간끼리 묶어서 땅덩어리(육지, 섬)를 가른다. 바로 윗줄에서는 같은 열과 한 칸 왼쪽 열이 이웃이다
+  const runOf = (q, r) => (rows[r - first] || []).find(([from, len]) => q >= from && q < from + len);
+  const parent = new Map();
+  const root = (run) => {
+    let top = run;
+    while (parent.has(top)) top = parent.get(top);
+    if (top !== run) parent.set(run, top); // 다음에는 바로 찾는다
+    return top;
+  };
+  rows.forEach((row, i) => {
+    for (const run of row) {
+      for (const up of rows[i + 1] || []) {
+        if (up[0] > run[0] + run[1] - 1 || up[0] + up[1] - 1 < run[0] - 1) continue;
+        const [a, b] = [root(run), root(up)];
+        if (a !== b) parent.set(a, b);
+      }
+    }
+  });
+  // 바다와 닿은 칸인지
+  const open = (q, r) => STEPS.some(([i, j]) => !runOf(q + i, r + j));
+  let shore = null;
+  const coasts = () => (shore ||= rows.flatMap((row, i) => row.flatMap(([from, len]) => {
+    const out = [];
+    for (let q = from; q < from + len; q++) if (open(q, first + i)) out.push(`${q}_${first + i}`);
+    return out;
+  })));
   return {
     size,
     has,
     level,
+    mass: (cell) => (has(cell) ? root(runOf(...cell.split('_').map(Number)))[2] : null), // 같은 땅덩어리면 같은 번호
+    coast: (cell) => has(cell) && open(...cell.split('_').map(Number)),
+    coasts,
     basePrice: (cell) => (has(cell) ? levelPrice(level(cell)) : null),
     // 화면에 보이는 네모 안의 칸들
     inRow: (r) => (rows[r - first] || []).map(([q, len]) => [q, q + len - 1]),

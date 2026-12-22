@@ -7,7 +7,7 @@ export const SIZE = 360; // 가운데에서 꼭짓점까지 (지도 좌표 m). �
 export const X0 = (127.5 * Math.PI / 180) * R; // 격자의 가운데: 동경 127.5도, 북위 36도
 export const Y0 = R * Math.log(Math.tan(Math.PI / 4 + (36 * Math.PI) / 360));
 const W = Math.sqrt(3) * SIZE;
-const STEPS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+export const STEPS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 
 const parse = (cell) => cell.split('_').map(Number);
 const name = (q, r) => `${q}_${r}`;

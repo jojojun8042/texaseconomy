@@ -120,7 +120,7 @@ function nation(g, uid, { id }, now) {
   const clan = g.one('SELECT c.name FROM clans c JOIN clan_members m ON m.clan = c.id WHERE m.uid = ?', n.uid);
   return {
     id: n.uid, nick: n.nick, hue: n.hue, capital: n.capital, pop: Math.floor(n.pop), credit: n.credit, joinedAt: n.joined_at, protectedUntil: n.protected_until,
-    cells: g.one('SELECT COUNT(*) AS n FROM cells WHERE owner = ?', n.uid).n, weekGdp: Math.round(weekGdp(g, n.uid)), clan: clan && clan.name, lord: v && { id: v.lord, nick: g.nick(v.lord) },
+    cells: g.one('SELECT COUNT(*) AS n FROM cells WHERE owner = ?', n.uid).n, ports: g.one('SELECT COUNT(*) AS n FROM cells WHERE owner = ? AND ports > 0', n.uid).n, weekGdp: Math.round(weekGdp(g, n.uid)), clan: clan && clan.name, lord: v && { id: v.lord, nick: g.nick(v.lord) },
     badges: g.all('SELECT label, at FROM badges WHERE uid = ? ORDER BY id DESC', n.uid), resting: now - n.last_seen > 7 * DAY, tariff: JSON.parse(n.policy).taxes.tariff,
     land: g.all('SELECT cell, pledged FROM cells WHERE owner = ? AND occupier IS NULL', n.uid).filter((c) => c.cell !== n.capital && !c.pledged).map((c) => c.cell),
   };

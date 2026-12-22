@@ -12,6 +12,7 @@ import { settleLoans } from './bank.js';
 import { settleVassals } from './diplomacy.js';
 import { settleWars, warZone } from './wars.js';
 import { awardBadges } from './ranking.js';
+import { settlePorts } from './ports.js';
 import { DORMANT } from './nation.js';
 
 const HALF_AFTER_WAR = 3 * DAY; // 전쟁으로 빼앗은 랜드마크는 이만큼 효과가 절반이다
@@ -45,7 +46,7 @@ function plan(g, n, now, zone, luck) {
     facility -= facilityIncome([stopped], ix);
   }
   const sum = (k) => cells.reduce((s, c) => s + c[k], 0);
-  const worth = sum('farms') * BUILDINGS.farm.cost + sum('factories') * BUILDINGS.factory.cost + sum('houses') * BUILDINGS.house.cost + sum('forts') * BUILDINGS.fort.cost;
+  const worth = sum('farms') * BUILDINGS.farm.cost + sum('factories') * BUILDINGS.factory.cost + sum('houses') * BUILDINGS.house.cost + sum('forts') * BUILDINGS.fort.cost + sum('ports') * BUILDINGS.port.cost;
   const upkeep = worth * UPKEEP;
   const army = n.soldiers * SOLDIER_UPKEEP;
 
@@ -167,6 +168,7 @@ export function settleDay(g, T) {
   settleWars(g, T, day);
   settleLoans(g, T);
   settleVassals(g, T, day);
+  settlePorts(g, T);
   settlePrices(g, T, day, zone);
   settleDormant(g, T);
   awardBadges(g, T, day);

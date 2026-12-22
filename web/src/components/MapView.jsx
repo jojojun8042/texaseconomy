@@ -97,11 +97,11 @@ export default function MapView({ land, world, uid, selected, reach, pick, onSel
     const groups = new Map();
     const things = [];
     const mineCells = new Set();
-    for (const [cell, owner, farms, factories, houses, forts, sale] of world.cells) {
+    for (const [cell, owner, farms, factories, houses, forts, sale, , ports] of world.cells) {
       if (!groups.has(owner)) groups.set(owner, []);
       groups.get(owner).push(cell);
       if (owner === uid) mineCells.add(cell);
-      const icons = [...(world.owners[owner]?.capital === cell ? ['capital'] : []), ...Array(farms).fill('farm'), ...Array(factories).fill('factory'), ...Array(houses).fill('house'), ...Array(forts).fill('fort')];
+      const icons = [...(world.owners[owner]?.capital === cell ? ['capital'] : []), ...Array(farms).fill('farm'), ...Array(factories).fill('factory'), ...Array(houses).fill('house'), ...Array(forts).fill('fort'), ...Array(ports).fill('port')];
       icons.forEach((name, i) => things.push(point(cell, { kind: 'building', icon: `b-${name}`, offset: [(i - (icons.length - 1) / 2) * 21, 0] })));
       if (sale) things.push(point(cell, { kind: 'sale', text: `판매 ${sale}` }));
     }

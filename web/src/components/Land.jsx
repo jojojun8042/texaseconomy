@@ -6,7 +6,7 @@ import { BUILDINGS } from '../../../shared/economy.js';
 import { cellBonus, effectText, LANDMARKS, nationEffects } from '../../../shared/landmarks.js';
 import { Empty, Section, Tabs } from './Ui.jsx';
 
-const parts = (c) => [['farms', 'farm'], ['factories', 'factory'], ['houses', 'house'], ['forts', 'fort']].filter(([k]) => c[k]).map(([k, b]) => `${BUILDINGS[b].name} ${c[k]}`);
+const parts = (c) => [['farms', 'farm'], ['factories', 'factory'], ['houses', 'house'], ['forts', 'fort'], ['ports', 'port']].filter(([k]) => c[k]).map(([k, b]) => `${BUILDINGS[b].name} ${c[k]}`);
 
 function Mine() {
   const { me, show } = useGame();

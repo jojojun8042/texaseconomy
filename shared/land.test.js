@@ -44,3 +44,27 @@ test('땅값은 공시지가 순서대로 50~5,000 TD다', () => {
   for (const c of gridDisk(at(37.5, 127.03), 20)) if (land.has(c)) { lo = Math.min(lo, land.basePrice(c)); hi = Math.max(hi, land.basePrice(c)); }
   assert.ok(lo >= 50 && hi <= 5000);
 });
+
+test('이어진 땅은 덩어리 번호가 같고, 바다로 끊기면 다르다', () => {
+  const l = decodeLand(encodeLand(new Map(['0_0', '1_0', '0_1', '3_0', '-1_2', '9_5'].map((c) => [c, 0]))));
+  assert.equal(l.mass('0_0'), l.mass('1_0'));
+  assert.equal(l.mass('0_0'), l.mass('0_1'), '윗줄');
+  assert.equal(l.mass('0_1'), l.mass('-1_2'), '비스듬히 붙은 칸');
+  assert.notEqual(l.mass('0_0'), l.mass('3_0'));
+  assert.notEqual(l.mass('0_0'), l.mass('9_5'));
+  assert.equal(l.mass('5_5'), null, '바다');
+  assert.equal(land.mass(at(37.5665, 126.978)), land.mass(at(35.18, 129.07)), '서울과 부산');
+  assert.notEqual(land.mass(at(37.5665, 126.978)), land.mass(at(33.3617, 126.5292)), '서울과 제주');
+});
+
+test('바다와 닿은 칸을 안다', () => {
+  const all = land.coasts();
+  assert.ok(all.length > 10000 && all.length < 20000, String(all.length));
+  const set = new Set(all);
+  assert.equal(set.size, all.length);
+  assert.ok(!set.has(at(37.5665, 126.978)));
+  for (const c of gridDisk(at(33.5, 126.53), 12)) assert.equal(set.has(c), land.has(c) && gridDisk(c, 1).some((x) => !land.has(x)), c);
+  for (const c of all.slice(0, 200)) assert.ok(land.coast(c));
+  assert.equal(land.coast(at(37.5665, 126.978)), false);
+  assert.equal(land.coast(at(36.5, 125.0)), false, '바다 칸은 바닷가가 아니다');
+});

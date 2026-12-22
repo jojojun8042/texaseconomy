@@ -5,6 +5,7 @@ import { decodeLand } from '../../shared/land.js';
 import { cellBonus } from '../../shared/landmarks.js';
 import { INDEX_NAMES, INDICES } from '../../shared/indices.js';
 import { api } from './api.js';
+import { seaTargets, seawayFor } from './sea.js';
 import { auth, DEV_UID } from './firebase.js';
 import { Game } from './game.js';
 import { syncText } from './money.js';
@@ -58,6 +59,7 @@ function Play({ land }) {
   const [panel, setPanel] = useState(null); // { name, arg }
   const [reach, setReach] = useState(null);
   const [pick, setPick] = useState(null);
+  const [sea, setSeaOn] = useState(false); // 배로 갈 수 있는 칸을 지도에 표시하는 중인지
   const [message, setMessage] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -135,7 +137,13 @@ function Play({ land }) {
     }
   }, [loadWorld, takeMe, toast]);
 
-  const go = useCallback((name, arg) => { setReach(null); setPanel(name && { name, arg }); }, []);
+  const setSea = useCallback((on) => {
+    setSeaOn(on);
+    if (!on) return;
+    toast('배로 갈 수 있는 칸을 지도에 노란색으로 표시했어요.');
+    mapRef.current?.easeTo({ zoom: Math.min(mapRef.current.getZoom(), 8) });
+  }, [toast]);
+  const go = useCallback((name, arg) => { setReach(null); if (name !== 'cell') setSeaOn(false); setPanel(name && { name, arg }); }, []);
   const show = useCallback((cell, landmark = null) => { setPanel({ name: 'cell', arg: cell }); setReach(landmark); flyTo(mapRef.current, cell); }, []);
   const openNation = useCallback((id) => go('diplomacy', id), [go]);
   // 지도에서 칸 여러 개를 고르게 한다. 고른 칸 목록이나, 그만두면 null을 돌려준다
@@ -158,7 +166,9 @@ function Play({ land }) {
     else if (panel?.name === 'cell') go(null);
   };
 
-  const game = useMemo(() => ({ me, world, now, act, go, show, openNation, choose, reach, setReach, sync, syncing, toast }), [me, world, now, act, go, show, openNation, choose, reach, sync, syncing, toast]);
+  const way = useMemo(() => (me?.nation && world ? seawayFor(land, me, world) : null), [land, me, world]);
+  const seaPick = useMemo(() => (sea && me?.nation && world ? { allowed: seaTargets(land, me, world), chosen: [] } : null), [sea, land, me, world]);
+  const game = useMemo(() => ({ me, world, land, way, sea, setSea, now, act, go, show, openNation, choose, reach, setReach, sync, syncing, toast }), [me, world, land, way, sea, setSea, now, act, go, show, openNation, choose, reach, sync, syncing, toast]);
 
   if (error && !me) return <main className="center"><div className="register"><p className="banner warn">{error}</p><button className="btn" onClick={() => window.location.reload()}>다시 시도하기</button></div></main>;
   if (!me || !world) return <main className="center"><p className="muted">나라 소식을 가져오는 중이에요.</p></main>;
@@ -171,7 +181,7 @@ function Play({ land }) {
   const Body = menu?.[2];
   const fresh = unseen(me.alerts, nation.seenAlert).length;
   const badges = {
-    nation: fresh, war: me.wars.filter((w) => w.offers.some((o) => !o.mine)).length, diplomacy: me.treaties.offers.length, bank: me.loans.offers.length, clan: me.clan.mine?.requests.length || 0,
+    nation: fresh, war: me.wars.filter((w) => w.offers.some((o) => !o.mine)).length, diplomacy: me.treaties.offers.length + me.ports.offers.length, bank: me.loans.offers.length, clan: me.clan.mine?.requests.length || 0,
   };
   const selected = panel?.name === 'cell' ? panel.arg : null;
   return (
@@ -200,8 +210,8 @@ function Play({ land }) {
             </button>
           ))}
         </nav>
-        <div className="stage"><MapView land={land} world={world} uid={nation.id} selected={selected} reach={reach} pick={pick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend /></div>
-        {!started && !panel && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요.</p>}
+        <div className="stage"><MapView land={land} world={world} uid={nation.id} selected={selected} reach={reach} pick={pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend /></div>
+        {!started && !panel && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요. 섬에서 시작하면 바닷가에 항구를 지어야 다른 땅으로 갈 수 있어요.</p>}
         {panel && (
           <aside className="panel" aria-label={menu ? menu[1] : '칸'}>
             <div className="panel-head"><h2>{menu ? menu[1] : cellTitle(panel.arg, nation.capital, cellBonus(panel.arg).mark)}</h2><button className="icon-btn" onClick={() => go(null)} aria-label="닫기"><Icon name="close" /></button></div>

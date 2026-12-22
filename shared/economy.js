@@ -6,6 +6,7 @@ export const BUILDINGS = {
   factory: { name: '공장', cost: 500, income: 30 },
   house: { name: '주택', cost: 300, people: 250 },
   fort: { name: '요새', cost: 400 },
+  port: { name: '항구', cost: 400 },
 };
 export const UPKEEP = 0.01; // 매일 짓는 값의 1%
 export const DEPOSIT_RATE = 0.005;

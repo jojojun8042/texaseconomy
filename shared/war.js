@@ -41,14 +41,15 @@ export function battle({ attack, attackSupply, attackBonus, defend, defendSupply
 }
 
 // 점령할 칸을 고른다. mine: 내 칸, held: 이 전쟁에서 이미 점령한 칸, enemy: 아직 점령하지 않은 상대 칸,
-// capital: 상대 수도, forts: 요새가 있는 칸, wish: 먼저 점령하고 싶은 칸, value: 칸의 땅값
-export function pickTargets({ mine, held, enemy, capital, forts, wish, ratio, count, value }) {
+// capital: 상대 수도, forts: 요새가 있는 칸, wish: 먼저 점령하고 싶은 칸, value: 칸의 땅값,
+// sea: 배로 상륙할 수 있는 칸인지
+export function pickTargets({ mine, held, enemy, capital, forts, wish, ratio, count, value, sea = () => false }) {
   const base = new Set([...mine, ...held]);
   const taken = new Set(held);
   const left = new Set(enemy);
   const picked = [];
   while (picked.length < count) {
-    const can = borderCells(base, left).filter((c) => {
+    const can = [...new Set([...borderCells(base, left), ...[...left].filter(sea)])].filter((c) => {
       if (forts.has(c) && ratio < FORT_RATIO) return false;
       return c !== capital || gridDisk(c, 1).some((x) => taken.has(x));
     });

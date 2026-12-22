@@ -79,7 +79,7 @@ async function addImage(map, key, svg, size) {
 
 // 랜드마크 표시: 효과의 종류를 그린 마름모. mine은 내 나라 땅에 있는 것
 export const MARK_ICONS = ['happy', 'econ', 'food', 'health', 'edu', 'env', 'tour', 'money', 'factory', 'shield'];
-const BUILDING_ICONS = ['farm', 'factory', 'house', 'fort', 'capital'];
+export const BUILDING_ICONS = ['farm', 'factory', 'house', 'fort', 'port', 'capital'];
 
 export async function addIcons(map) {
   const shape = (name, color, scale, x, y) => `<g transform="translate(${x} ${y}) scale(${scale})" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${SHAPES[name]}</g>`;

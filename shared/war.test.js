@@ -72,3 +72,10 @@ test('요새는 전투력이 1.5배 이상이어야 점령한다', () => {
   assert.deepEqual(pickTargets({ ...f, ratio: 1.4 }), []);
   assert.deepEqual(pickTargets({ ...f, ratio: 1.5 }), ['1_0']);
 });
+
+test('바다로 갈 수 있는 칸은 붙어 있지 않아도 점령하고, 이어서 옆 칸으로 간다', () => {
+  const island = field({ enemy: new Set(['20_0', '21_0', '22_0']), capital: '22_0', count: 3 });
+  assert.deepEqual(pickTargets(island), []);
+  assert.deepEqual(pickTargets({ ...island, sea: (c) => c === '20_0' }), ['20_0', '21_0', '22_0']);
+  assert.deepEqual(pickTargets({ ...island, enemy: new Set(['22_0']), sea: () => true }), [], '수도에는 바로 상륙하지 못한다');
+});

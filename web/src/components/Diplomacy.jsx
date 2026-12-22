@@ -4,9 +4,11 @@ import { useGame } from '../game.js';
 import { api } from '../api.js';
 import { ago, count, td, timeLeft } from '../util.js';
 import { cellBonus } from '../../../shared/landmarks.js';
+import { PORT_DAYS } from '../../../shared/port.js';
 import { josa } from '../../../shared/josa.js';
 import { AskButton, Empty, Num, Rows, Section, Swatch, Tabs } from './Ui.jsx';
 import Icon from './Icon.jsx';
+import SeaButton from './SeaButton.jsx';
 
 const KINDS = { ally: ['동맹', '서로 지원군을 보낼 수 있고 선전포고할 수 없어요. 3개까지 맺어요.'], nap: ['불가침', '정한 기간 동안 서로 공격하지 않아요. 어기면 신용등급이 떨어져요.'], trade: ['무역 협정', '서로 땅을 살 때 관세가 없고, 붙어 있지 않은 땅도 살 수 있어요.'] };
 
@@ -20,6 +22,26 @@ function Propose({ n }) {
           {kind === 'nap' && <Num label="기간" value={days} min={1} max={30} onChange={setDays} unit="일" />}
           <button className="btn mini-btn" disabled={kind === 'nap' && !days} onClick={() => act('propose', { kind, to: n.id, days }, { done: `${n.nick}에 ${josa(name, '을', '를')} 제안했어요. 48시간 안에 답이 와요.` })}>제안하기</button></li>
       ))}</ul>
+    </Section>
+  );
+}
+
+export function PortAsk({ n }) {
+  const { me, now, act } = useGame();
+  const [days, setDays] = useState(7);
+  const [fee, setFee] = useState(0);
+  if (!n.ports) return null;
+  const using = me.ports.borrowed.find((p) => p.with.id === n.id);
+  const asked = me.ports.sent.some((p) => p.with.id === n.id);
+  return (
+    <Section title="항구 빌리기" side={<span className="muted small">항구 {n.ports}곳</span>}>
+      {using ? <><p>이 나라 항구를 빌려 쓰고 있어요. {timeLeft(using.endsAt, now)} 남았어요.</p><SeaButton /></> : asked ? <p className="muted">항구를 빌려 달라고 부탁하고 답을 기다리는 중이에요.</p> : (
+        <>
+          <p className="muted small">주인이 받아들이면 기간 동안 이 나라 항구로 바다를 건너 땅을 살 수 있어요. 사용료는 받아들일 때 한 번 내고, 48시간 안에 답이 없으면 거절로 쳐요.</p>
+          <div className="inline"><Num label={`기간 (1~${PORT_DAYS}일)`} value={days} min={1} max={PORT_DAYS} onChange={setDays} unit="일" /><Num label="사용료" value={fee} max={me.nation.treasury} onChange={setFee} unit="TD" /></div>
+          <button className="btn solid" disabled={!days || fee === null} onClick={() => act('portAsk', { to: n.id, days, fee }, { done: `${n.nick}에 항구를 빌려 달라고 부탁했어요.` })}>부탁하기</button>
+        </>
+      )}
     </Section>
   );
 }
@@ -61,9 +83,10 @@ function NationCard({ id, back }) {
       {!mine && n.capital && me.nation.capital && (
         <>
           <Propose n={n} />
+          <PortAsk n={n} />
           <Lend n={n} />
           <Section title="선전포고">
-            <p className="muted small">내 땅과 붙은 나라에만 할 수 있어요. 하루 넘게 준비한 뒤 새벽 5시에 시작하고, 우리나라 행복이 바로 5 떨어져요.</p>
+            <p className="muted small">내 땅과 붙은 나라나, 내 항구에서 배로 갈 수 있는 나라에만 할 수 있어요. 하루 넘게 준비한 뒤 새벽 5시에 시작하고, 우리나라 행복이 바로 5 떨어져요.</p>
             <AskButton className="btn red" disabled={safe || me.nation.protectedUntil > now} ask={`${n.nick}에 선전포고해요. 되돌릴 수 없고, 상대에게 바로 알려져요.`} onYes={() => act('declare', { to: n.id }, { done: `${n.nick}에 선전포고했어요. 전쟁 메뉴에서 군대를 준비해 주세요.` })}>{me.nation.protectedUntil > now ? '우리나라가 보호 기간이에요' : safe ? '상대가 보호 기간이에요' : '선전포고하기'}</AskButton>
           </Section>
         </>
@@ -86,9 +109,9 @@ function List() {
   );
 }
 
-function Treaties() {
+export function Treaties() {
   const { me, now, act, openNation } = useGame();
-  const { treaties: t, vassal: v } = me;
+  const { treaties: t, vassal: v, ports } = me;
   const Name = ({ x }) => <button className="link" onClick={() => openNation(x.id)}>{x.nick}</button>;
   return (
     <>
@@ -98,6 +121,23 @@ function Treaties() {
           <div className="btns"><button className="btn" onClick={() => act('answerTreaty', { id: o.id, accept: false }, { done: '제안을 거절했어요.' })}>거절하기</button><button className="btn solid" onClick={() => act('answerTreaty', { id: o.id, accept: true }, { done: `${josa(o.name, '을', '를')} 맺었어요.` })}>받아들이기</button></div>
         </div>
       ))}
+      {ports.offers.map((p) => (
+        <div key={p.id} className="offer">
+          <p><Name x={p.with} />에서 항구를 {p.days}일 동안 빌려 달라고 했어요.</p>
+          <p className="small">{p.fee ? `사용료로 ${td(p.fee)}를 받아요.` : '사용료는 없어요.'} 빌려주는 동안에는 항구를 허물거나 그 칸을 팔 수 없고, 중간에 끊을 수 없어요. 두 나라가 전쟁하면 바로 끝나요.</p>
+          <div className="btns"><button className="btn" onClick={() => act('portAnswer', { id: p.id, accept: false }, { done: '부탁을 거절했어요.' })}>거절하기</button><button className="btn solid" onClick={() => act('portAnswer', { id: p.id, accept: true }, { done: `${p.with.nick}에 항구를 빌려줬어요.` })}>빌려주기</button></div>
+        </div>
+      ))}
+      {ports.borrowed.length + ports.lent.length + ports.sent.length > 0 && (
+        <Section title="항구">
+          <ul className="list">
+            {ports.borrowed.map((p) => <li key={p.id}><p><b>빌린 항구</b> <Name x={p.with} /></p><span className="muted small">{timeLeft(p.endsAt, now)} 뒤 끝나요</span></li>)}
+            {ports.lent.map((p) => <li key={p.id}><p><b>빌려준 항구</b> <Name x={p.with} /></p><span className="muted small">{timeLeft(p.endsAt, now)} 뒤 끝나요</span></li>)}
+          </ul>
+          {ports.sent.length > 0 && <p className="muted small">답을 기다리는 부탁: {ports.sent.map((p) => `${p.with.nick} ${p.days}일`).join(', ')}</p>}
+          {ports.borrowed.length > 0 && <SeaButton />}
+        </Section>
+      )}
       <Section title="맺은 조약">
         {t.list.length ? <ul className="list">{t.list.map((o) => (
           <li key={o.id}><p><b>{o.name}</b> <Name x={o.with} /></p><span className="muted small">{o.endsAt ? `${timeLeft(o.endsAt, now)} 뒤 끝나요` : `${ago(o.at, now)}부터`}</span>
@@ -118,7 +158,8 @@ function Treaties() {
 
 export default function Diplomacy({ first: id }) {
   const { me, openNation } = useGame();
-  const [tab, setTab] = useState(me.treaties.offers.length ? 'treaty' : 'list');
+  const waiting = me.treaties.offers.length + me.ports.offers.length;
+  const [tab, setTab] = useState(waiting ? 'treaty' : 'list');
   if (id) return <NationCard key={id} id={id} back={() => openNation(null)} />;
-  return <><Tabs value={tab} onChange={setTab} list={[['list', '나라 목록'], ['treaty', `조약${me.treaties.offers.length ? ` ${me.treaties.offers.length}` : ''}`]]} />{tab === 'list' ? <List /> : <Treaties />}</>;
+  return <><Tabs value={tab} onChange={setTab} list={[['list', '나라 목록'], ['treaty', `조약${waiting ? ` ${waiting}` : ''}`]]} />{tab === 'list' ? <List /> : <Treaties />}</>;
 }

@@ -8,8 +8,9 @@ import { cellBonus } from '../../shared/landmarks.js';
 import { connected, DEMOLISH_BACK, landPrice, MAX_BUILDINGS, SALE_MAX, SALE_MIN, SELL_BACK } from '../../shared/market.js';
 import { dayKey } from '../../shared/time.js';
 import { hasTreaty } from './diplomacy.js';
+import { lending, seawayOf } from './ports.js';
 
-const COLUMN = { farm: 'farms', factory: 'factories', house: 'houses', fort: 'forts' };
+const COLUMN = { farm: 'farms', factory: 'factories', house: 'houses', fort: 'forts', port: 'ports' };
 export const cellRow = (g, cell) => g.one('SELECT * FROM cells WHERE cell = ?', String(cell || ''));
 
 // 오늘 땅값
@@ -57,9 +58,15 @@ export function transfer(g, cell, to, { takenAt = 0 } = {}) {
 
 const touching = (g, uid, cell) => gridDisk(cell, 1).some((c) => c !== cell && g.one('SELECT 1 AS x FROM cells WHERE cell = ? AND owner = ? AND occupier IS NULL', c, uid));
 
-function mustSellable(g, n, c) {
+// 붙어 있거나 항구로 건너갈 수 있는 칸
+const reachable = (g, uid, cell, now) => touching(g, uid, cell) || seawayOf(g, uid, now)(cell);
+
+const LENDING = '항구를 빌려주는 동안에는 이 칸을 팔거나 항구를 허물 수 없어요.';
+
+function mustSellable(g, n, c, now) {
   if (c.cell === n.capital) fail('수도 칸은 팔 수 없어요.');
   if (c.pledged) fail('대출 담보로 잡힌 칸은 팔 수 없어요.');
+  if (c.ports && lending(g, n.uid, now)) fail(LENDING);
   const mine = g.all('SELECT cell FROM cells WHERE owner = ?', n.uid).map((x) => x.cell);
   if (!connected(n.capital, mine, c.cell)) fail('이 칸을 팔면 수도와 끊기는 땅이 생겨서 팔 수 없어요.');
 }
@@ -69,7 +76,7 @@ function buyLand(g, uid, { cell }, now) {
   cell = String(cell || '');
   if (!g.land.has(cell)) fail('지도 안의 육지 칸만 살 수 있어요.');
   if (cellRow(g, cell)) fail('이미 주인이 있는 칸이에요.');
-  if (!touching(g, uid, cell)) fail('내 칸과 붙은 빈 칸만 살 수 있어요.');
+  if (!reachable(g, uid, cell, now)) fail('내 칸과 붙은 빈 칸이나, 항구에서 배로 갈 수 있는 바닷가 칸만 살 수 있어요.');
   g.spend(uid, priceOf(g, cell), '빈 땅 사기', now);
   g.run('INSERT INTO cells (cell, owner) VALUES (?, ?)', cell, uid);
   event(g, cell, 'trade', now);
@@ -77,12 +84,12 @@ function buyLand(g, uid, { cell }, now) {
 }
 
 // 다른 나라에 팔려고 내놓는다. price가 0이면 거둬들인다
-function sell(g, uid, { cell, price }) {
+function sell(g, uid, { cell, price }, now) {
   const n = g.started(uid);
   const c = ownCell(g, uid, cell);
   if (price === 0) g.run('UPDATE cells SET sale = NULL WHERE cell = ?', c.cell);
   else {
-    mustSellable(g, n, c);
+    mustSellable(g, n, c, now);
     price = money(price, '판매 가격');
     const today = priceOf(g, c.cell);
     if (price < today * SALE_MIN || price > today * SALE_MAX) fail(`판매 가격은 오늘 땅값의 50~300%인 ${Math.ceil(today * SALE_MIN)}~${Math.floor(today * SALE_MAX)} TD 사이로 정해 주세요.`);
@@ -98,9 +105,9 @@ function buyFrom(g, uid, { cell, price }, now) {
   if (c.owner === uid) fail('이미 내 땅이에요.');
   if (price !== c.sale) fail('그 사이에 가격이 바뀌었어요. 다시 확인해 주세요.');
   const trade = hasTreaty(g, 'trade', uid, c.owner, now);
-  if (!trade && !touching(g, uid, c.cell)) fail('내 칸과 붙어 있는 칸만 살 수 있어요. 무역 협정을 맺으면 떨어져 있어도 살 수 있어요.');
+  if (!trade && !reachable(g, uid, c.cell, now)) fail('내 칸과 붙어 있거나 항구에서 배로 갈 수 있는 칸만 살 수 있어요. 무역 협정을 맺으면 떨어져 있어도 살 수 있어요.');
   const seller = g.nation(c.owner);
-  mustSellable(g, seller, c); // 내놓은 뒤에 땅이 바뀌었을 수 있다
+  mustSellable(g, seller, c, now); // 내놓은 뒤에 땅이 바뀌었을 수 있다
   const tariff = trade ? 0 : Math.round(c.sale * JSON.parse(seller.policy).taxes.tariff) / 100;
   g.spend(uid, c.sale + tariff, `${seller.nick}에서 땅 사기`, now);
   g.pay(seller.uid, c.sale, `${g.nick(uid)}에 땅 팔기`, now);
@@ -114,7 +121,7 @@ function buyFrom(g, uid, { cell, price }, now) {
 function sellBack(g, uid, { cell }, now) {
   const n = g.started(uid);
   const c = ownCell(g, uid, cell);
-  mustSellable(g, n, c);
+  mustSellable(g, n, c, now);
   g.pay(uid, priceOf(g, c.cell) * SELL_BACK, '땅 되팔기', now);
   freeCell(g, c.cell);
   event(g, c.cell, 'trade', now);
@@ -125,10 +132,11 @@ function build(g, uid, { cell, kind }, now) {
   const n = g.started(uid);
   const c = ownCell(g, uid, cell);
   if (!Object.hasOwn(COLUMN, kind)) fail('지을 수 없는 건물이에요.');
-  if (cellBonus(c.cell).mark) fail('랜드마크 칸에는 건물을 지을 수 없어요.');
+  if (kind !== 'port' && cellBonus(c.cell).mark) fail('랜드마크 칸에는 항구만 지을 수 있어요.');
+  if (kind === 'port' && !g.land.coast(c.cell)) fail('항구는 바다와 닿은 칸에만 지을 수 있어요.');
   if (JSON.parse(n.ix).edu < CRISIS) fail('교육 지수가 15보다 낮아서 새 건물을 지을 수 없어요.');
-  if (c.farms + c.factories + c.houses + c.forts >= MAX_BUILDINGS) fail('한 칸에는 건물을 3개까지 지을 수 있어요.');
-  if (kind === 'fort' && c.forts) fail('요새는 한 칸에 1개만 지을 수 있어요.');
+  if (c.farms + c.factories + c.houses + c.forts + c.ports >= MAX_BUILDINGS) fail('한 칸에는 건물을 3개까지 지을 수 있어요.');
+  if ((kind === 'fort' || kind === 'port') && c[COLUMN[kind]]) fail(`${josa(BUILDINGS[kind].name, '은', '는')} 한 칸에 1개만 지을 수 있어요.`);
   g.spend(uid, BUILDINGS[kind].cost, `${BUILDINGS[kind].name} 짓기`, now);
   g.run(`UPDATE cells SET ${COLUMN[kind]} = ${COLUMN[kind]} + 1 WHERE cell = ?`, c.cell);
   event(g, c.cell, 'build', now);
@@ -139,6 +147,7 @@ function demolish(g, uid, { cell, kind }, now) {
   g.started(uid);
   const c = ownCell(g, uid, cell);
   if (!Object.hasOwn(COLUMN, kind) || !c[COLUMN[kind]]) fail('이 칸에 없는 건물이에요.');
+  if (kind === 'port' && lending(g, uid, now)) fail(LENDING);
   g.run(`UPDATE cells SET ${COLUMN[kind]} = ${COLUMN[kind]} - 1 WHERE cell = ?`, c.cell);
   g.pay(uid, BUILDINGS[kind].cost * DEMOLISH_BACK, `${BUILDINGS[kind].name} 철거`, now);
   fitPeople(g, uid);
@@ -153,11 +162,11 @@ function cell(g, uid, { cell: id }) {
   return {
     cell: id, price: priceOf(g, id), basePrice: base,
     history: g.all('SELECT day, price FROM price_log WHERE cell = ? ORDER BY day', id),
-    row: c && { owner: c.owner, farms: c.farms, factories: c.factories, houses: c.houses, forts: c.forts, sale: c.sale, occupier: c.occupier, pledged: !!c.pledged },
+    row: c && { owner: c.owner, farms: c.farms, factories: c.factories, houses: c.houses, forts: c.forts, ports: c.ports, sale: c.sale, occupier: c.occupier, pledged: !!c.pledged },
   };
 }
 
-// 지도 전체. cells: [칸, 주인, 농장, 공장, 주택, 요새, 판매 가격, 점령한 나라]
+// 지도 전체. cells: [칸, 주인, 농장, 공장, 주택, 요새, 판매 가격, 점령한 나라, 항구]
 function world(g, uid, { v }, now) {
   const version = Number(g.meta('version') || 0);
   if (v !== undefined && Number(v) === version) return { same: true, version, now };
@@ -165,7 +174,7 @@ function world(g, uid, { v }, now) {
   for (const n of g.all('SELECT n.uid, n.nick, n.hue, n.capital, n.protected_until, n.last_seen, m.clan, c.name FROM nations n LEFT JOIN clan_members m ON m.uid = n.uid LEFT JOIN clans c ON c.id = m.clan WHERE n.capital IS NOT NULL')) {
     owners[n.uid] = { nick: n.nick, hue: n.hue, capital: n.capital, protectedUntil: n.protected_until, resting: now - n.last_seen > 7 * 86400000, clan: n.clan ? { id: n.clan, name: n.name } : null };
   }
-  const cells = g.all('SELECT * FROM cells').map((c) => [c.cell, c.owner, c.farms, c.factories, c.houses, c.forts, c.sale, c.occupier]);
+  const cells = g.all('SELECT * FROM cells').map((c) => [c.cell, c.owner, c.farms, c.factories, c.houses, c.forts, c.sale, c.occupier, c.ports]);
   return { version, now, cells, owners };
 }
 

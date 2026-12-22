@@ -11,6 +11,7 @@ import * as wars from './wars.js';
 import * as stocks from './stocks.js';
 import * as clans from './clans.js';
 import * as ranking from './ranking.js';
+import * as ports from './ports.js';
 import { effectsOf, settleDay } from './settle.js';
 
 // 플레이어에게 그대로 보여 줘도 되는 오류
@@ -24,7 +25,7 @@ export const fail = (message, status) => { throw new GameError(message, status);
 
 // 파일들이 서로를 불러와서, 모두 읽힌 다음인 첫 요청 때 모은다
 let OPS = null;
-const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops });
+const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops });
 // 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
 const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
 
@@ -33,6 +34,8 @@ export class Game {
   constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity }, now) {
     Object.assign(this, { sql, atomic, land, rand, verifyFrom });
     exec(SCHEMA);
+    // 항구가 생기기 전에 만든 표에는 칸이 없어서 더한다
+    if (!this.all('PRAGMA table_info(cells)').some((c) => c.name === 'ports')) exec('ALTER TABLE cells ADD COLUMN ports INTEGER NOT NULL DEFAULT 0');
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
   }
 

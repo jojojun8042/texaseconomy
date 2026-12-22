@@ -14,6 +14,7 @@ import { allyWars, endWar, warsOf } from './wars.js';
 import { stockInfo } from './stocks.js';
 import { clanInfo, leaveClan } from './clans.js';
 import { weekGdp } from './ranking.js';
+import { portInfo } from './ports.js';
 
 const PROTECT = 7 * DAY;
 export const RESTING = 7 * DAY;
@@ -191,12 +192,12 @@ function me(g, uid, _, now) {
       credit: n.credit, goodLoans: n.good_loans, weekGdp: round(weekGdp(g, uid)), studyMs: n.study_ms, lastSync: n.last_sync, seenAlert: n.seen_alert,
       report: n.report ? JSON.parse(n.report) : null, forecast: n.capital ? forecast(g, n, now) : null,
     },
-    cells: cells.map((c) => ({ cell: c.cell, farms: c.farms, factories: c.factories, houses: c.houses, forts: c.forts, sale: c.sale, pledged: c.pledged, occupier: c.occupier })),
+    cells: cells.map((c) => ({ cell: c.cell, farms: c.farms, factories: c.factories, houses: c.houses, forts: c.forts, ports: c.ports, sale: c.sale, pledged: c.pledged, occupier: c.occupier })),
     gdp: g.all('SELECT day, real, parts FROM gdp WHERE uid = ? ORDER BY day DESC LIMIT 30', uid).map((r) => ({ day: r.day, real: round(r.real), ...JSON.parse(r.parts) })).reverse(),
     alerts: g.all('SELECT id, at, kind, text, cell FROM alerts WHERE uid = ? ORDER BY id DESC LIMIT 60', uid),
     ledger: g.all('SELECT at, delta, reason, balance FROM ledger WHERE uid = ? ORDER BY id DESC LIMIT 60', uid).map((r) => ({ ...r, delta: round(r.delta), balance: round(r.balance) })),
     badges: g.all('SELECT label, at FROM badges WHERE uid = ? ORDER BY id DESC', uid),
-    loans: loansOf(g, uid, now), treaties: treatiesOf(g, uid, now), vassal: vassalInfo(g, uid, now), wars: warsOf(g, uid, now), allyWars: allyWars(g, uid, now), stocks: stockInfo(g, uid, now), clan: clanInfo(g, uid, now),
+    loans: loansOf(g, uid, now), treaties: treatiesOf(g, uid, now), ports: portInfo(g, uid, now), vassal: vassalInfo(g, uid, now), wars: warsOf(g, uid, now), allyWars: allyWars(g, uid, now), stocks: stockInfo(g, uid, now), clan: clanInfo(g, uid, now),
   };
 }
 
@@ -216,6 +217,7 @@ function deleteAccount(g, uid, _, now) {
   g.run('DELETE FROM loans WHERE uid = ? OR lender = ?', uid, uid);
   g.run('DELETE FROM treaties WHERE a = ? OR b = ?', uid, uid);
   g.run('DELETE FROM vassals WHERE uid = ? OR lord = ?', uid, uid);
+  g.run('DELETE FROM port_passes WHERE uid = ? OR owner = ?', uid, uid);
   g.bump();
   return { ok: true };
 }

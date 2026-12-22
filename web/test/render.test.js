@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
-import { DAY, give, HOME, HOUR, join, kst, newGame, step } from '../../worker/test/helper.js';
+import { DAY, give, HOME, HOUR, join, kst, land, newGame, step } from '../../worker/test/helper.js';
 import { applyQuotes } from '../../worker/src/stocks.js';
 import { STOCKS } from '../../shared/stocks.js';
 
@@ -24,7 +24,7 @@ async function draw(name, game, props = {}) {
   assert.doesNotMatch(html, /NaN|undefined|Infinity|\[object/, name);
   return html;
 }
-const view = (g, uid) => ({ me: g.do(uid, 'me'), world: g.do(uid, 'world'), now: g.now, act() {}, go() {}, show() {}, openNation() {}, choose() {}, sync() {}, toast() {} });
+const view = (g, uid) => ({ me: g.do(uid, 'me'), world: g.do(uid, 'world'), land, way: () => false, setSea() {}, now: g.now, act() {}, go() {}, show() {}, openNation() {}, choose() {}, sync() {}, toast() {} });
 const PANELS = ['Nation', 'Economy', 'Land', 'Stock', 'Bank', 'Diplomacy', 'War', 'Clan', 'Ranking', 'Settings'];
 
 test('막 시작한 나라의 모든 화면', async () => {

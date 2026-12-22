@@ -88,7 +88,7 @@ export default function War() {
   const { me, now, openNation, go } = useGame();
   return (
     <>
-      {!me.wars.length && <Section><Empty>지금은 전쟁이 없어요. 우리나라와 붙은 나라에만 선전포고할 수 있어요.</Empty><button className="btn" onClick={() => go('diplomacy')}>나라 목록 보기</button></Section>}
+      {!me.wars.length && <Section><Empty>지금은 전쟁이 없어요. 우리나라와 붙은 나라나, 우리 항구에서 배로 갈 수 있는 나라에만 선전포고할 수 있어요.</Empty><button className="btn" onClick={() => go('diplomacy')}>나라 목록 보기</button></Section>}
       {me.wars.map((w) => (
         <div key={w.id} className="war">
           <Section title={<>{w.with.nick}{w.attacker ? '에 선전포고했어요' : '에서 선전포고했어요'}</>} side={<button className="link" onClick={() => openNation(w.with.id)}>나라 보기</button>}>
