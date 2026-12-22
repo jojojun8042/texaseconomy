@@ -44,7 +44,7 @@ a { color: var(--main); }
 .gauges > span { display: grid; grid-template-columns: 1fr auto; align-items: baseline; font-size: .8125rem; gap: 2px 4px; }
 .gauges em { font-style: normal; color: var(--head-soft); }
 .gauges b { font-variant-numeric: tabular-nums; }
-.gauges .warn b { color: #ffd27a; } .gauges .crisis b { color: #ff9aa2; }
+.gauges b { color: var(--on-head); } .gauges .good b { color: #8fe0b8; } .gauges .warn b { color: #ffd27a; } .gauges .crisis b { color: #ff9aa2; }
 .gauges .ibar { grid-column: 1 / -1; --track: #ffffff2e; }
 .gauges:focus-visible { outline-color: var(--gold); }
 
@@ -52,7 +52,7 @@ a { color: var(--main); }
 .menu button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; flex: none; border-radius: 6px; font-size: .75rem; color: var(--muted); }
 .menu button:hover { background: var(--soft); }
 .menu button[aria-current] { background: var(--main); color: var(--on-main); font-weight: 700; }
-.menu i { position: absolute; top: 4px; right: 10px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--bad); color: var(--paper); font: 700 .6875rem/18px inherit; font-style: normal; text-align: center; padding: 0 5px; font-size: .6875rem; line-height: 18px; }
+.menu i { position: absolute; top: 4px; right: 10px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--bad); color: var(--paper); font-weight: 700; font-style: normal; text-align: center; padding: 0 5px; font-size: .6875rem; line-height: 18px; }
 
 .stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; }
 .map { position: absolute; inset: 0; background: #b9d7e4; }
@@ -159,6 +159,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; al
   .with-panel .legend { display: none; } .legend { width: 140px; left: 10px; bottom: 10px; }
   .picking .panel { visibility: hidden; } .pickbar { top: auto; bottom: 76px; } .toast { bottom: 84px; } .guide { top: 60px; }
   .login-map { left: 0; bottom: 45%; } .login-box { top: auto; bottom: 0; left: 0; width: 100%; transform: none; border-radius: 12px 12px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); gap: 10px; } .login-box h1 { font-size: 1.75rem; } .login .legend { display: none; }
+  .ahead .rows > div:nth-child(2) { display: none; }
   .inline.three { flex-wrap: wrap; } .inline.three .num { flex: 1 0 30%; }
 }
 @media (prefers-reduced-motion: no-preference) { .panel { animation: open .18s ease-out; } @keyframes open { from { opacity: 0; } } }
