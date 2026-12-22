@@ -1,4 +1,4 @@
-// Cloudflare Pages에 사이트 주소를 등록한다. 이미 등록돼 있으면 지금 상태만 보여 준다: node scripts/add-domain.mjs economy.texaschess.kr
+// Cloudflare Pages에 사이트 주소를 등록한다. 이미 등록돼 있는데 아직 안 열렸으면 다시 확인해 달라고 한다: node scripts/add-domain.mjs economy.texaschess.kr
 const [name] = process.argv.slice(2);
 const api = async (path, init = {}) => {
   const res = await fetch(`https://api.cloudflare.com/client/v4${path}`, { ...init, headers: { authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, 'content-type': 'application/json' } });
@@ -18,4 +18,10 @@ if (!found) {
   if (!made.success) throw new Error(JSON.stringify(made.errors));
   found = made.result;
 }
-console.log(`${found.name}: ${found.status}`);
+const show = (d) => console.log(`${d.name}: ${d.status}`, [d.verification_data?.error_message, d.validation_data?.error_message].filter(Boolean).join(' / '));
+show(found);
+if (found.status !== 'active') {
+  const again = await api(`${domains}/${name}`, { method: 'PATCH' });
+  if (!again.success) throw new Error(JSON.stringify(again.errors));
+  show(again.result);
+}
