@@ -113,7 +113,7 @@ test('경제 화면은 지수마다 지금 점수와 내일 점수를 보여 주
   assert.ok(forecast.indices.food < 30, '농업 예산이 없어서 식량만 내일 30 아래로 떨어진다');
   const html = (await draw('Economy', game)).replaceAll('<!-- -->', '');
   assert.match(html, new RegExp(`행복</span><b class="good">${indices.happy} → ${Math.round(forecast.indices.happy * 10) / 10}</b>`));
-  assert.match(html, /<li class="danger"><span>식량 <em>위험<\/em><\/span><b>31 → /);
+  assert.match(html, /<li class="danger"><span>식량 <em>위험<\/em><\/span><b class="bad">31 → /);
   assert.equal(html.match(/<em>위험<\/em>/g).length, 1);
 });
 

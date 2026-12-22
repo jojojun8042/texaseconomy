@@ -8,10 +8,12 @@ test('내일 점수는 서버가 주는 지금 점수처럼 소수 첫째 자리
   assert.equal(aheadOf(57.4, 57.36).next, 57.4, '그대로인데 떨어진 것처럼 보이지 않는다');
 });
 
-test('적힌 점수가 오를 때만 오른 것으로 본다', () => {
-  assert.equal(aheadOf(50, 52.5).up, true);
-  assert.equal(aheadOf(60, 60.04).up, false);
-  assert.equal(aheadOf(60, 59).up, false);
+test('적힌 점수가 오르면 초록, 내리면 빨강, 같으면 색이 없다', () => {
+  assert.equal(aheadOf(50, 52.5).tone, 'good');
+  assert.equal(aheadOf(60, 54.2).tone, 'bad');
+  assert.equal(aheadOf(60, 60).tone, undefined);
+  assert.equal(aheadOf(60, 60.04).tone, undefined, '60 → 60으로 적히면 같은 것이다');
+  assert.equal(aheadOf(57.4, 57.36).tone, undefined);
 });
 
 test('내일 30점 아래면 위험이고, 딱 30점은 아니다', () => {

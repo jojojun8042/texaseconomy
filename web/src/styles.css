@@ -109,8 +109,8 @@ input[type=number] { appearance: textfield; -moz-appearance: textfield; } input[
 .slider input { accent-color: var(--main); width: 100%; height: 28px; margin: 0; }
 .budget { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px 10px; align-items: end; } .budget .num > span:first-child { color: var(--ink); font-weight: 600; font-size: .875rem; } .budget small { display: block; font-weight: 400; color: var(--muted); font-size: .75rem; }
 .ahead { position: sticky; top: 0; z-index: 1; background: var(--paper); border-bottom: 1px solid var(--line); padding-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
-.mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: .75rem; line-height: 1.35; color: var(--muted); text-align: center; } .mini li { padding: 2px 0; border-radius: 4px; } .mini b { display: block; font-size: .8125rem; white-space: nowrap; font-variant-numeric: tabular-nums; } .mini b:not(.good) { color: var(--ink); }
-.mini .danger { background: var(--bad-bg); color: var(--bad); } .mini .danger b { color: var(--bad); } .mini em { font-style: normal; font-weight: 700; } .mini-key { align-self: center; }
+.mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: .75rem; line-height: 1.35; color: var(--muted); text-align: center; } .mini li { padding: 2px 0; border-radius: 4px; } .mini b { display: block; font-size: .8125rem; white-space: nowrap; font-variant-numeric: tabular-nums; } .mini b:not(.good, .bad) { color: var(--ink); }
+.mini .danger { background: var(--bad-bg); color: var(--bad); } .mini em { font-style: normal; font-weight: 700; } .mini-key { align-self: center; }
 @media (max-width: 374px) { .mini { column-gap: 2px; } .mini b { font-size: .75rem; } }
 
 .tabs { display: flex; border-bottom: 1.5px solid var(--line); } .tabs button { flex: 1; min-height: 42px; text-align: center; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1.5px; } .tabs button[aria-selected=true] { color: var(--ink); font-weight: 700; border-color: var(--main); }

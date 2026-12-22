@@ -3,5 +3,5 @@ import { WARN } from '../../shared/indices.js';
 
 export function aheadOf(now, tomorrow) {
   const next = Math.round(tomorrow * 10) / 10;
-  return { next, up: next > now, danger: tomorrow < WARN };
+  return { next, tone: next > now ? 'good' : next < now ? 'bad' : undefined, danger: tomorrow < WARN };
 }

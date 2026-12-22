@@ -49,8 +49,8 @@ export default function Economy() {
         <Rows list={[['내일 국고', <>{td(f.treasury)} <small className={f.treasury < nation.treasury ? 'bad' : 'good'}>{signed(f.treasury - nation.treasury)}</small></>, 'strong'], ['내일 물가', amount(f.cpi)]]} />
         <ul className="mini" aria-label="인구 지수의 지금 점수와 내일 점수">
           {INDICES.map((k) => {
-            const { next, up, danger } = aheadOf(nation.indices[k], f.indices[k]);
-            return <li key={k} className={danger ? 'danger' : undefined}><span>{INDEX_NAMES[k]}{danger && <> <em>위험</em></>}</span><b className={up ? 'good' : undefined}>{nation.indices[k]} → {next}</b></li>;
+            const { next, tone, danger } = aheadOf(nation.indices[k], f.indices[k]);
+            return <li key={k} className={danger ? 'danger' : undefined}><span>{INDEX_NAMES[k]}{danger && <> <em>위험</em></>}</span><b className={tone}>{nation.indices[k]} → {next}</b></li>;
           })}
           <li className="mini-key">지금 → 내일</li>
         </ul>
