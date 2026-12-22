@@ -16,7 +16,7 @@ function cellBox(map, cell) {
   return { x: at.x + x, y: at.y + y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
-export default function Tutorial({ step, text, mapRef, onNext, onCell }) {
+export default function Tutorial({ step, text, note, mapRef, onNext, onCell }) {
   const [hole, setHole] = useState(null);
   const target = useRef(null); // 지금 누를 수 있는 요소
 
@@ -76,6 +76,7 @@ export default function Tutorial({ step, text, mapRef, onNext, onCell }) {
     <div className="tut">
       {hole ? <div className="tut-hole" style={hole} /> : <div className="tut-dim" />}
       <div className={`tut-card ${low ? 'low' : ''}`} role="dialog" aria-label="튜토리얼" aria-live="polite">
+        {note && <p className="muted small">{note}</p>}
         <p>{text}</p>
         {step.button && <button className="btn solid" onClick={onNext}>{step.button}</button>}
         {noMap && <button className="btn solid" onClick={() => onCell(step.cell)}>노란 칸 고르기</button>}

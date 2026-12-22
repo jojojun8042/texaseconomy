@@ -190,3 +190,10 @@ test('설정에서 튜토리얼을 다시 볼 수 있다', async () => {
   const html = renderToString(React.createElement(Game.Provider, { value: { me: g.do('a', 'me'), act() {}, toast() {}, startTutorial() {} } }, React.createElement(Settings)));
   assert.match(html, /튜토리얼 보기/);
 });
+
+test('튜토리얼 중의 알림은 누를 버튼을 가리지 않게 안내 창 안에 나온다', async () => {
+  const { default: Tutorial } = await vite.ssrLoadModule('/src/components/Tutorial.jsx');
+  const html = renderToString(React.createElement(Tutorial, { step: STEPS[0], text: STEPS[0].text, note: '139 TD에 땅을 샀어요.', mapRef: { current: null } }));
+  assert.match(html, /<div class="tut-card[^>]*><p class="[^"]*"[^>]*>139 TD에 땅을 샀어요\.<\/p>/);
+  assert.match(fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8'), /\{message && !task && <p/);
+});
