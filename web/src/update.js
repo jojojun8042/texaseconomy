@@ -3,8 +3,8 @@
 // 배포할 때 함께 올라가는 파일에서 지금 사이트의 버전을 읽는다 (vite.config.js가 만든다)
 export const fetchVersion = async () => (await (await fetch('/version.json', { cache: 'no-store' })).json()).version;
 
-// 입력칸이나 창이 열려 있거나, 지도에서 칸을 고르거나, 로그인하는 중이면 새로 열지 않고 기다린다
-export const isBusy = () => !!document.querySelector('input, select, textarea, dialog[open], .picking, .login button:disabled');
+// 입력칸이나 창이 열려 있거나, 튜토리얼을 하거나, 지도에서 칸을 고르거나, 로그인하는 중이면 새로 열지 않고 기다린다
+export const isBusy = () => !!document.querySelector('input, select, textarea, dialog[open], .picking, .tut, .login button:disabled');
 
 export function watchVersion({ version, doc, fetchVersion, isBusy, reload }) {
   let fresh = false; // 새 버전이 나왔는데 아직 안 열었다

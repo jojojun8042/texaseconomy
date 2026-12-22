@@ -7,6 +7,7 @@ const ON_MAP = ['war', 'lord', 'vassal', 'ally', 'nap']; // 지도에는 자리�
 
 // 중요한 관계부터 [{ kind, name: 이름표, note: 기간 같은 설명, tone: 이름표 색 }]
 export function relationsOf(me, id, now) {
+  if (id === me.nation.id) return [];
   const { treaties, ports, vassal, wars, clan } = me;
   const here = (list) => list.filter((x) => x.with.id === id);
   const left = (at) => `${timeLeft(at, now)} 남았어요`;
@@ -23,7 +24,7 @@ export function relationsOf(me, id, now) {
   for (const kind of TREATY_ORDER) {
     for (const t of here(treaties.list)) if (t.kind === kind) add(kind, t.name, t.endsAt ? left(t.endsAt) : `${ago(t.at, now)}부터`, kind === 'ally' ? 'green' : '');
   }
-  if (id !== me.nation.id && clan.mine?.members.some((m) => m.id === id)) add('clan', '같은 클랜', clan.mine.name);
+  if (clan.mine?.members.some((m) => m.id === id)) add('clan', '같은 클랜', clan.mine.name);
   for (const p of here(ports.borrowed)) add('borrowed', '빌린 항구', left(p.endsAt));
   for (const p of here(ports.lent)) add('lent', '빌려준 항구', left(p.endsAt));
   const got = asks(treaties.offers, ports.offers);

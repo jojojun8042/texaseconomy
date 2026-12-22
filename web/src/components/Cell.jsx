@@ -1,7 +1,6 @@
 // 지도에서 고른 칸 하나
 import { useEffect, useState } from 'react';
 import { useGame } from '../game.js';
-import { api } from '../api.js';
 import { builtText, cellTitle, dayText, percent, td, timeLeft } from '../util.js';
 import { BUILDINGS, dailyUpkeep } from '../../../shared/economy.js';
 import { cellBonus, effectText, landmarkFactor, landmarksNear } from '../../../shared/landmarks.js';
@@ -53,7 +52,7 @@ export function Mine({ info, row }) {
             <li key={k}>
               <Icon name={k} /><span><b>{b.name}{row[FIELD[k]] > 0 && ` ${row[FIELD[k]]}개`}</b><small>{WHAT[k]} <em>하루 유지비 {td(dailyUpkeep(k))}</em></small></span>
               {row[FIELD[k]] > 0 && <AskButton className="btn mini-btn" ask={`${josa(b.name, '을', '를')} 허물면 ${td(b.cost * DEMOLISH_BACK)}를 돌려받아요.`} onYes={() => act('demolish', { cell, kind: k }, { done: `${b.name} 하나를 허물었어요.` })}>허물기</AskButton>}
-              <button className="btn mini-btn" disabled={used >= MAX_BUILDINGS || me.nation.treasury < b.cost || ((k === 'fort' || k === 'port') && row[FIELD[k]] > 0)} onClick={() => act('build', { cell, kind: k }, { done: builtText(k) })}>{b.cost} TD에 짓기</button>
+              <button className="btn mini-btn" data-tut={`build-${k}`} disabled={used >= MAX_BUILDINGS || me.nation.treasury < b.cost || ((k === 'fort' || k === 'port') && row[FIELD[k]] > 0)} onClick={() => act('build', { cell, kind: k }, { done: builtText(k) })}>{b.cost} TD에 짓기</button>
             </li>
           ))}</ul>
         )}
@@ -90,11 +89,11 @@ export function Buy({ info }) {
   const { me, act } = useGame();
   const { ok, sea, why } = useReach(info.cell);
   const poor = me.nation.treasury < info.price;
-  return <button className="btn solid" disabled={!ok || poor} onClick={() => act('buyLand', { cell: info.cell }, { done: `${td(info.price)}에 땅을 샀어요.` })}>{!ok ? why : poor ? '국고가 모자라요' : `${sea ? '배로 건너가서 ' : ''}${td(info.price)}에 사기`}</button>;
+  return <button className="btn solid" data-tut="buy" disabled={!ok || poor} onClick={() => act('buyLand', { cell: info.cell }, { done: `${td(info.price)}에 땅을 샀어요.` })}>{!ok ? why : poor ? '국고가 모자라요' : `${sea ? '배로 건너가서 ' : ''}${td(info.price)}에 사기`}</button>;
 }
 
 export function Theirs({ info, row }) {
-  const { me, world, act, openNation, now } = useGame();
+  const { me, world, act, openNation, now, api } = useGame();
   const reach = useReach(info.cell);
   const o = world.owners[row.owner];
   const trade = me.treaties.list.some((t) => t.kind === 'trade' && t.with.id === row.owner);
@@ -118,7 +117,7 @@ export function Theirs({ info, row }) {
 }
 
 export default function Cell({ cell }) {
-  const { me, world, act } = useGame();
+  const { me, world, act, api } = useGame();
   const [info, setInfo] = useState(null);
   const { nation } = me;
   useEffect(() => {
@@ -136,7 +135,7 @@ export default function Cell({ cell }) {
       <Section>
         <Rows list={[['오늘 땅값', td(info.price), 'strong'], info.price !== info.basePrice && ['기본 땅값', td(info.basePrice)], ['주인', row ? (mine ? '우리나라' : world.owners[row.owner]?.nick || '다른 나라') : '빈 땅'], extra.length > 0 && ['랜드마크 덕분에', extra.join(', ')]]} />
         {info.history.length > 1 && <Chart points={info.history.map((h) => ({ x: dayText(h.day), y: h.price }))} label="지난 7일 땅값" />}
-        {!nation.capital && !row && <AskButton className="btn solid" ask={`${cellTitle(cell, null, bonus.mark)} 칸을 수도로 정해요. 나중에 500 TD를 내고 옮길 수 있어요.`} onYes={() => act('capital', { cell }, { done: '수도를 정했어요. 나라가 시작됐어요.' })}>여기를 수도로 정하기</AskButton>}
+        {!nation.capital && !row && <AskButton className="btn solid" tut="capital" ask={`${cellTitle(cell, null, bonus.mark)} 칸을 수도로 정해요. 나중에 500 TD를 내고 옮길 수 있어요.`} onYes={() => act('capital', { cell }, { done: '수도를 정했어요. 나라가 시작됐어요.' })}>여기를 수도로 정하기</AskButton>}
         {nation.capital && !row && <Buy info={info} />}
       </Section>
       {mine && <Mine key={cell} info={info} row={row} />}

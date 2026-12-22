@@ -22,7 +22,7 @@ function IndexRow({ k, value, next, why }) {
   const [open, setOpen] = useState(false);
   const diff = Math.round((next - value) * 10) / 10;
   return (
-    <div className={`index ${open ? 'open' : ''}`}>
+    <div className={`index ${open ? 'open' : ''}`} data-tut={`index-${k}`}>
       <button onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="index-name"><Icon name={k} size={18} />{INDEX_NAMES[k]}</span>
         <IndexBar value={value} next={next} />
@@ -111,7 +111,7 @@ function Overview() {
       <Section title="공부">
         <p>플래너로 1시간 공부하면 100 TD가 들어와요. 하루 12시간까지 인정해요.</p>
         <Rows list={[['오늘 들어온 공부', nation.studyMs ? duration(nation.studyMs) : '아직 없어요'], ['마지막으로 가져온 때', ago(nation.lastSync, now)]]} />
-        <div className="btns"><button className="btn" onClick={sync} disabled={syncing}><Icon name="sync" size={18} />{syncing ? '가져오는 중' : '공부 기록 가져오기'}</button><a className="btn" href="https://planner.texaschess.kr/" target="_blank" rel="noreferrer">플래너 열기</a></div>
+        <div className="btns"><button className="btn" data-tut="sync" onClick={sync} disabled={syncing}><Icon name="sync" size={18} />{syncing ? '가져오는 중' : '공부 기록 가져오기'}</button><a className="btn" href="https://planner.texaschess.kr/" target="_blank" rel="noreferrer">플래너 열기</a></div>
       </Section>
     </>
   );

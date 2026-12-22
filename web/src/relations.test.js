@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, give, HOME, HOUR, join, newGame, step } from '../../worker/test/helper.js';
+import { DAY, give, HOUR, join, land, newGame, step } from '../../worker/test/helper.js';
+import { HOME as PRACTICE, practiceServer } from './practice.js';
 import { mapLabels, relationsOf } from './relations.js';
 
 const start = (...uids) => {
@@ -98,4 +99,11 @@ test('지도 이름표에는 전쟁, 종주국, 속국, 동맹, 불가침만 적
   sign(g, 'a', 'b', 'ally'); sign(g, 'a', 'b', 'nap', 5); sign(g, 'a', 'b', 'trade');
   sign(g, 'a', 'c', 'trade');
   assert.deepEqual(mapLabels(g.do('a', 'me'), g.do('a', 'world'), g.now), { b: 'b_나라\n동맹, 불가침' });
+});
+
+test('내 나라뿐인 튜토리얼의 연습 나라에서도 멈추지 않는다', async () => {
+  const api = practiceServer(land, () => Date.parse('2026-12-22T10:00:00+09:00'));
+  await api('capital', { cell: PRACTICE });
+  const [me, world] = [await api('me'), await api('world')];
+  assert.deepEqual(mapLabels(me, world, me.now), {});
 });
