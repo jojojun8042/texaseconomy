@@ -1,6 +1,6 @@
 // 관리자 화면 (/admin): 로그인, 한눈에 보기, 알림 보내기, 기록. 나라 하나는 AdminNation.jsx, 여러 나라 사이의 일은 AdminDeals.jsx가 맡는다.
 // 여기서 숨기는 것은 보호가 아니다. 관리자인지는 요청마다 서버가 로그인한 구글 계정으로 확인한다
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { api } from '../api.js';
 import { auth, DEV_UID } from '../firebase.js';
@@ -91,7 +91,7 @@ export function Log({ data, onOpen }) {
 export const LogList = ({ list, onOpen }) => (list.length ? (
   <ul className="list">{list.map((l) => (
     <li key={l.id}>
-      <p>{[l.nation, ...l.others].filter(Boolean).map((n) => (onOpen ? <button key={n.id} className="link name" onClick={() => onOpen(n.id)}>{n.nick}</button> : <b key={n.id}>{n.nick} </b>))} {l.detail}</p>
+      <p>{[l.nation, ...l.others].filter(Boolean).map((n, i) => <Fragment key={n.id}>{i > 0 && ', '}{onOpen ? <button className="link name" onClick={() => onOpen(n.id)}>{n.nick}</button> : <b>{n.nick}</b>}</Fragment>)} {l.detail}</p>
       <small className="muted">{timeText(l.at)}, {l.by}{l.reason && `, 이유: ${l.reason}`}</small>
     </li>
   ))}</ul>

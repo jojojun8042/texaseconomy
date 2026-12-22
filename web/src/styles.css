@@ -89,7 +89,7 @@ a { color: var(--main); }
 .btn:hover:not(:disabled) { background: var(--soft); }
 .btn.solid, .btn.solid:hover:not(:disabled) { background: var(--main); color: var(--on-main); }
 .btn.red { border-color: var(--bad); color: var(--bad); } .btn.red.solid, .btn.red.solid:hover:not(:disabled) { background: #b5253a; border-color: #b5253a; color: #fff; }
-.btn:disabled { border-color: var(--line); color: var(--muted); background: transparent; } .btn.solid:disabled { background: var(--soft); }
+.btn:disabled { border-color: var(--line); color: var(--muted); background: transparent; } .btn.solid:disabled { background: var(--soft); border-color: var(--line); color: var(--muted); }
 .mini-btn { min-height: 38px; padding: 4px 10px; font-size: .875rem; } .big-btn { min-height: 52px; font-size: 1.0625rem; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; } .btns .btn { flex: 1; white-space: nowrap; }
 .link { color: var(--main); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; } .link.back { display: inline-flex; align-items: center; gap: 2px; text-decoration: none; align-self: flex-start; } .code { letter-spacing: .06em; }

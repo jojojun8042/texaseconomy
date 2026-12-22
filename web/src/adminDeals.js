@@ -27,7 +27,7 @@ export const DEALS = {
   clans: { name: '클랜', empty: '클랜이 없어요.', of: (c) => c.members, works: {
     clanName: { name: '이름 바꾸기', field: { k: 'name', label: '새 이름 (2~12자)', start: (c) => c.name }, lines: (c, v) => [['클랜 이름', c.name, v.name.trim()]], same: (c, v) => v.name.trim() === c.name },
     clanMoney: { name: '금고 고치기', field: { k: 'money', label: '금고에 있을 돈', unit: 'TD', step: 0.01, start: (c) => c.money }, from: (c) => c.money, same: (c, v) => v.money === c.money,
-      hurts: (c, v) => c.given + v.money - c.money < -1e-6, hint: (c) => `지금은 돈을 더해 주거나, 전에 준 ${td(c.given)}까지만 되돌릴 수 있어요.`, lines: (c, v) => [['클랜 금고', td(c.money), td(v.money)]] },
+      hurts: (c, v) => c.given + v.money - c.money < -1e-6, hint: (c) => (c.given > 0 ? `지금은 돈을 더해 주거나, 전에 준 ${td(c.given)}까지만 되돌릴 수 있어요.` : '지금은 돈을 더해 주기만 할 수 있어요.'), lines: (c, v) => [['클랜 금고', td(c.money), td(v.money)]] },
     clanLeader: { name: '클랜장 바꾸기', hurts: true, ask: true, field: { k: 'member', label: '새 클랜장', people: (c) => c.members.filter((m) => m.id !== c.leader) }, stop: (c) => c.members.length < 2 && '다른 클랜원이 없어요.',
       lines: (c, v) => [['클랜장', nick(c, c.leader), nick(c, v.member)]] },
     clanKick: { name: '클랜원 내보내기', hurts: true, ask: true, field: { k: 'member', label: '내보낼 나라', people: (c) => c.members }, stop: (c) => c.members.length < 2 && '한 명뿐인 클랜은 해산해 주세요.',

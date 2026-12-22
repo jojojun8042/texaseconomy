@@ -156,4 +156,12 @@ test('여러 나라가 낀 기록에는 모두의 이름이 보인다', async ()
   g.boss('adminDeal', { what: 'treatyEnd', id: g.boss('adminDeals').treaties[0].id, reason: '시험', cause: 'error', confirm: '가나라' });
   const html = await draw('Admin', 'Log', { data: g.boss('adminHome'), onOpen() {} });
   assert.match(html, /가나라/); assert.match(html, /나나라/); assert.match(html, /동맹 끝내기/);
+  assert.match(html.replace(/<[^>]+>/g, ''), /가나라, 나나라 동맹 끝내기/, '이름이 붙어 보이지 않는다');
+});
+
+test('클랜에 준 돈이 없으면 더해 주기만 할 수 있다고 알려 준다', async () => {
+  const { DEALS } = await vite.ssrLoadModule('/src/adminDeals.js');
+  const { hint } = DEALS.clans.works.clanMoney;
+  assert.equal(hint({ given: 0 }), '지금은 돈을 더해 주기만 할 수 있어요.');
+  assert.match(hint({ given: 100 }), /전에 준 100 TD까지만/);
 });
