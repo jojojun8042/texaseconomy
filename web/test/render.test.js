@@ -102,3 +102,29 @@ test('설정 화면에 앱 설치 버튼이 있고, 앱으로 열면 버튼 대�
     window.matchMedia = matchMedia;
   }
 });
+
+test('경제 화면은 지수마다 지금 점수와 내일 점수를 보여 주고, 내일 30점 아래면 위험이라고 적는다', async () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  const { indices: start, policy } = g.do('a', 'me').nation;
+  g.set('a', { ix: { ...start, food: 31 }, policy: { ...policy, budgets: { ...policy.budgets, farm: 0 } } });
+  const game = view(g, 'a');
+  const { indices, forecast } = game.me.nation;
+  assert.ok(forecast.indices.food < 30, '농업 예산이 없어서 식량만 내일 30 아래로 떨어진다');
+  const html = (await draw('Economy', game)).replaceAll('<!-- -->', '');
+  assert.match(html, new RegExp(`행복</span><b class="good">${indices.happy} → ${Math.round(forecast.indices.happy * 10) / 10}</b>`));
+  assert.match(html, /<li class="danger"><span>식량 <em>위험<\/em><\/span><b>31 → /);
+  assert.equal(html.match(/<em>위험<\/em>/g).length, 1);
+});
+
+test('세금 설명 옆에 그 세금이 움직이는 지수의 지금 점수가 나온다', async () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  const game = view(g, 'a');
+  const { happy, econ } = game.me.nation.indices;
+  const html = (await draw('Economy', game)).replaceAll('<!-- -->', '');
+  assert.match(html, new RegExp(`20%를 넘으면 행복이 떨어져요. 지금 행복 ${happy}점이에요.`));
+  assert.match(html, new RegExp(`15%를 넘으면 경제가 떨어져요. 지금 경제 ${econ}점이에요.`));
+  assert.match(html, new RegExp(`행복이 떨어지고 물가가 올라요. 지금 행복 ${happy}점이에요.`));
+  assert.match(html, /내 땅을 살 때 받아요<\/small>/, '관세는 지수를 움직이지 않는다');
+});
