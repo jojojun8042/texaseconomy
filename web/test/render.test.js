@@ -74,3 +74,19 @@ test('전쟁, 대출, 조약, 주식, 클랜이 다 있는 나라의 모든 화�
   assert.match(await draw('Diplomacy', { ...view(g, 'a') }), /나라 목록/);
   assert.equal(g.now > kst('2026-12-22T00:00:00') + 8 * DAY, true);
 });
+
+test('설정 화면에 앱 설치 버튼이 있고, 앱으로 열면 버튼 대신 안내가 나온다', async () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  const site = await draw('Settings', view(g, 'a'));
+  assert.match(site, /앱으로 설치하기/);
+  const { matchMedia } = window;
+  window.matchMedia = (q) => ({ matches: q === '(display-mode: standalone)' });
+  try {
+    const app = await draw('Settings', view(g, 'a'));
+    assert.doesNotMatch(app, /앱으로 설치하기/);
+    assert.match(app, /앱으로 설치했어요/);
+  } finally {
+    window.matchMedia = matchMedia;
+  }
+});

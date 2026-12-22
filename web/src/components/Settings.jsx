@@ -3,12 +3,14 @@ import { signOut } from 'firebase/auth';
 import { auth } from '../firebase.js';
 import { useGame } from '../game.js';
 import { api } from '../api.js';
+import { useInstall } from '../install.js';
 import { AskButton, Section } from './Ui.jsx';
 import Help from './Help.jsx';
 import Legal from './Legal.jsx';
 
 export default function Settings() {
   const { me, act, toast } = useGame();
+  const app = useInstall();
   const [nick, setNick] = useState(me.nation.nick);
   const [sure, setSure] = useState('');
   const remove = () => api('deleteAccount').then(() => window.location.reload()).catch((e) => toast(e.message, true));
@@ -16,6 +18,12 @@ export default function Settings() {
     <>
       <Section title="나라 이름">
         <div className="inline"><label className="num"><span>한글, 영어, 숫자, _로 2~12자</span><span className="num-box"><input value={nick} maxLength={12} onChange={(e) => setNick(e.target.value)} /></span></label><button className="btn" disabled={nick.trim() === me.nation.nick || nick.trim().length < 2} onClick={() => act('rename', { nick }, { done: '나라 이름을 바꿨어요.' })}>바꾸기</button></div>
+      </Section>
+      <Section title="앱">
+        {app.installed
+          ? <p className="muted">이 기기에 앱으로 설치했어요. 홈 화면이나 바탕 화면의 아이콘으로 열 수 있어요.</p>
+          : <button className="btn" onClick={app.install}>앱으로 설치하기</button>}
+        {app.guide && !app.installed && <ol className="steps" role="status">{app.guide.map((t) => <li key={t}>{t}</li>)}</ol>}
       </Section>
       <Section title="게임 방법"><Help /></Section>
       <Section title="계정">

@@ -12,7 +12,17 @@
     <meta property="og:description" content="공부한 시간이 나라 예산이 되는 경제 게임이에요." />
     <meta property="og:url" content="https://economy.texaschess.kr/" />
     <meta property="og:locale" content="ko_KR" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="텍사스 이코노미" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // 설치 신호는 화면이 뜨기 전에 올 수 있어서 여기서 받아 둔다
+      addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__install = e; });
+      addEventListener('appinstalled', function () { window.__install = null; });
+    </script>
     <title>텍사스 이코노미</title>
   </head>
   <body>
