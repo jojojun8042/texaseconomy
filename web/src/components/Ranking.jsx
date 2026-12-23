@@ -6,7 +6,8 @@ import { Empty, Section, Swatch, Tabs } from './Ui.jsx';
 import RelationTags from './RelationTags.jsx';
 
 export default function Ranking() {
-  const { me, openNation } = useGame();
+  const { me, world, openNation } = useGame();
+  const hueOf = (x) => (clan ? x.hue : world.owners[x.id]?.hue ?? x.hue); // 지도에 칠한 색과 같게
   const [clan, setClan] = useState(false);
   const [week, setWeek] = useState(true); // 늦게 시작한 사람도 겨룰 수 있게 주간 순위를 먼저 보여 준다
   const [r, setR] = useState(null);
@@ -24,7 +25,7 @@ export default function Ranking() {
         {r && r.kind === kind && (r.list.length ? (
           <ol className="ranks">{r.list.map((x, i) => (
             <li key={x.id} className={x.id === my ? 'me' : ''}>
-              <button disabled={clan} onClick={() => openNation(x.id)}><i>{i + 1}</i><span><b><Swatch hue={x.hue} />{x.nick}{!clan && <RelationTags id={x.id} />}</b><span className="rank-bar"><span style={{ width: `${Math.max(1, (x.value / top) * 100)}%`, background: `hsl(${x.hue}, 62%, 46%)` }} /></span></span><b>{td(x.value)}</b></button>
+              <button disabled={clan} onClick={() => openNation(x.id)}><i>{i + 1}</i><span><b><Swatch hue={hueOf(x)} />{x.nick}{!clan && <RelationTags id={x.id} />}</b><span className="rank-bar"><span style={{ width: `${Math.max(1, (x.value / top) * 100)}%`, background: `hsl(${hueOf(x)}, 62%, 46%)` }} /></span></span><b>{td(x.value)}</b></button>
             </li>
           ))}</ol>
         ) : <Empty>{week ? '아직 이번 주 기록이 없어요. 내일 새벽 5시 정산부터 쌓여요.' : '아직 기록이 없어요.'}</Empty>)}

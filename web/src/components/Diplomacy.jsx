@@ -81,7 +81,7 @@ function Lend({ n }) {
 }
 
 function NationCard({ id, back }) {
-  const { me, now, act, show } = useGame();
+  const { me, world, now, act, show } = useGame();
   const [n, setN] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { let live = true; api('nation', { id }).then((r) => live && setN(r)).catch((e) => live && setError(e.message)); return () => { live = false; }; }, [id, me]);
@@ -93,7 +93,7 @@ function NationCard({ id, back }) {
   return (
     <>
       {top}
-      <Section title={<><Swatch hue={n.hue} /> {n.nick}</>} side={<span className={`grade g${n.credit}`}>신용 {n.credit}</span>}>
+      <Section title={<><Swatch hue={world.owners[n.id]?.hue ?? n.hue} /> {n.nick}</>} side={<span className={`grade g${n.credit}`}>신용 {n.credit}</span>}>
         <Rows list={[['인구', `${count(n.pop)}명`], ['땅', `${n.cells}칸`], ['최근 7일 실질 GDP', td(n.weekGdp)], n.clan && ['클랜', n.clan], n.lord && ['종주국', n.lord.nick], ['관세', `${n.tariff}%`], ['상태', n.resting ? '7일 넘게 쉬는 나라' : safe ? `보호 기간 ${timeLeft(n.protectedUntil, now)} 남음` : '활동 중']]} />
         {n.badges.length > 0 && <ul className="chips">{n.badges.map((b, i) => <li key={i}>{b.label}</li>)}</ul>}
         {n.capital && <button className="btn" onClick={() => show(n.capital)}>지도에서 보기</button>}
