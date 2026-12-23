@@ -165,3 +165,9 @@ test('클랜에 준 돈이 없으면 더해 주기만 할 수 있다고 알려 �
   assert.equal(hint({ given: 0 }), '지금은 돈을 더해 주기만 할 수 있어요.');
   assert.match(hint({ given: 100 }), /전에 준 100 TD까지만/);
 });
+
+test('켜지는 날이 정해졌으면 잠긴 버튼 옆에 그날을 보여 준다', async () => {
+  const html = await dealsHtml(deals({ dealsFrom: Date.parse('2027-01-23T00:00:00+09:00') }), 'treaties');
+  assert.match(html, /조약 끝내기: 1월 23일\(토\)부터 쓸 수 있어요/);
+  assert.match(html.match(/<button[^>]*>조약 끝내기<\/button>/)[0], /disabled/);
+});

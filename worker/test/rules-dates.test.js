@@ -11,7 +11,7 @@ const korean = (day) => { const d = new Date(day); return `${d.getUTCFullYear()}
 const starts = (name) => { const [, day] = read('worker/src/world.js').match(new RegExp(`${name} = Date\\.parse\\('(\\d{4}-\\d\\d-\\d\\d)T00:00:00\\+09:00'\\)`)); return Date.parse(day); };
 
 test('회수와 정지는 공지하고 꽉 찬 30일, 관리자 기록은 꽉 찬 7일이 지나야 켜진다', () => {
-  const notice = NOTICES.find((n) => n.id.endsWith('-rules'));
+  const notice = NOTICES.find((n) => n.id === '2026-12-22-rules');
   const told = parse(notice.date);
   const limits = starts('LIMITS_FROM');
   const names = starts('NAMES_FROM');
@@ -25,4 +25,27 @@ test('회수와 정지는 공지하고 꽉 찬 30일, 관리자 기록은 꽉 �
   assert.match(privacy, new RegExp(`관리자 기록</b> \\(${korean(names)}부터\\)`));
   assert.match(privacy, new RegExp(`이용 정지 표시\\(${korean(limits)}부터\\)`));
   assert.ok(notice.lines[0].startsWith(korean(limits)) && notice.lines.some((x) => x.startsWith(korean(names))));
+});
+
+test('조약과 전쟁 등의 조정은 새로 공지하고 꽉 찬 30일, 관련된 나라 기록은 꽉 찬 7일이 지나야 켜진다', () => {
+  const notice = NOTICES.find((n) => n.id === '2026-12-23-deals');
+  const told = parse(notice.date);
+  const deals = starts('DEALS_FROM');
+  const others = starts('OTHERS_FROM');
+  assert.ok(deals - told > 30 * DAY && others - told > 7 * DAY);
+  const terms = read('web/public/terms.html');
+  const privacy = read('web/public/privacy.html');
+  for (const page of [terms, privacy]) assert.match(page, new RegExp(`공지일: ${notice.date}`));
+  const rule = terms.slice(terms.indexOf('제15조 (나라 사이의 약속과 거래의 조정)'));
+  assert.ok(rule.startsWith(`제15조 (나라 사이의 약속과 거래의 조정)</h2><p>(${korean(deals)}부터)`));
+  assert.ok(rule.includes(`${korean(deals)}부터 한 행위에만`));
+  assert.equal(privacy.split(`(${korean(others)}부터)`).length, 3, '2번과 4번');
+  assert.ok(privacy.includes(`${notice.date}에 알리고 ${korean(others)}부터 적용됩니다`));
+  assert.ok(notice.lines[0].startsWith(korean(deals)) && notice.lines.some((x) => x.startsWith(korean(others))));
+});
+
+test('가장 새 공지 하나만 뜨므로, 앞 공지에 적은 약속도 모두 담는다', () => {
+  const [now, before] = NOTICES;
+  assert.equal(before.id, '2026-12-22-rules');
+  assert.deepEqual(now.lines.slice(-before.lines.length), before.lines);
 });

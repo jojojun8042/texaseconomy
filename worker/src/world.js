@@ -8,6 +8,9 @@ import { applyQuotes, priceStatus, pricesDue } from './stocks.js';
 // 약관의 회수와 정지는 공지하고 꽉 찬 30일 뒤, 기록에 나라를 남기는 것은 꽉 찬 7일 뒤부터 (공지일 2026년 12월 22일)
 const LIMITS_FROM = Date.parse('2027-01-22T00:00:00+09:00');
 const NAMES_FROM = Date.parse('2026-12-30T00:00:00+09:00');
+// 조약과 전쟁 등의 조정(약관 제15조)과, 관련된 나라까지 기록하는 것도 같은 방법으로 센다 (공지일 2026년 12월 23일)
+const DEALS_FROM = Date.parse('2027-01-23T00:00:00+09:00');
+const OTHERS_FROM = Date.parse('2026-12-31T00:00:00+09:00');
 
 export class World extends DurableObject {
   constructor(ctx, env) {
@@ -19,7 +22,7 @@ export class World extends DurableObject {
       atomic: (fn) => store.transactionSync(fn),
       land: decodeLand(landFile),
       verifyFrom: env.VERIFY_FROM ? Date.parse(env.VERIFY_FROM) : Infinity,
-      limitsFrom: LIMITS_FROM, namesFrom: NAMES_FROM,
+      limitsFrom: LIMITS_FROM, namesFrom: NAMES_FROM, dealsFrom: DEALS_FROM, othersFrom: OTHERS_FROM,
     }, Date.now());
   }
 

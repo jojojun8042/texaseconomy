@@ -1,5 +1,5 @@
 // 관리자 화면 2차: 여러 나라가 함께 하는 일(조약, 전쟁, 속국, 항구, 클랜, 대출, 주식 주문) 보기와 고치기.
-// 아무도 손해 보지 않는 일만 바로 할 수 있다. 나머지는 이용약관에 적히는 때(dealsFrom)까지 잠겨 있다.
+// 아무도 손해 보지 않는 일만 바로 할 수 있다. 나머지는 이용약관 제15조가 적용되는 때(dealsFrom)까지 잠겨 있다.
 import { josa, toward } from '../../shared/josa.js';
 import { loanOwed } from '../../shared/market.js';
 import { nextClose, stockOf } from '../../shared/stocks.js';
@@ -163,7 +163,7 @@ function adminDeal(g, uid, { what, id, reason, confirm, cause, ...rest }, now) {
   deal.check?.(rest, x);
   const hurts = typeof deal.hurts === 'function' ? deal.hurts(x, rest) : !!deal.hurts;
   if (hurts) {
-    if (now < g.dealsFrom) fail(`누군가 손해 볼 수 있는 일이라 이용약관에 적힌 뒤에 할 수 있어요.${deal.locked?.(x) || ''}`);
+    if (now < g.dealsFrom) fail(`누군가 손해 볼 수 있는 일이라 이용약관 제15조가 적용되는 날부터 할 수 있어요.${deal.locked?.(x) || ''}`);
     reason = `${CAUSES[Object.hasOwn(CAUSES, String(cause)) ? cause : fail('오류를 바로잡는 일인지, 약관을 어긴 일인지 골라 주세요.')]}, ${reason}`;
   }
   const title = deal.title?.(x) ?? g.nick(parties[0]);
@@ -172,7 +172,7 @@ function adminDeal(g, uid, { what, id, reason, confirm, cause, ...rest }, now) {
   const hide = [...parties.map((u) => g.nick(u)), ...(deal.hide?.(x) || [])];
   const [detail, said, extra = '', more = []] = deal.run(g, x, rest, now);
   for (const u of parties) if (g.nation(u)) g.alert(u, 'admin', `운영자가 ${said(u)} 이유: ${reason}`, now);
-  log(g, uid, what, g.nation(parties[0]), detail + (parties.includes(uid) ? ' (관리자 나라가 낀 일)' : ''), extra, reason, now, { others: parties.slice(1), hide: [...hide, ...more] });
+  log(g, uid, what, g.nation(parties[0]), detail + (parties.includes(uid) ? ' (관리자 나라가 낀 일)' : ''), extra, reason, now, { others: parties.slice(1), hide: [...hide, ...more], from: g.othersFrom });
   g.bump();
   return adminDeals(g, uid, {}, now);
 }

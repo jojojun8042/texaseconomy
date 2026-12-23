@@ -35,9 +35,9 @@ const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'pre
 export class Game {
   // store: { sql(질의, ...값) → 줄 목록, exec(여러 문장), atomic(함수) }
   // limitsFrom: 이용약관에 회수와 정지가 들어가는 때, namesFrom: 개인정보처리방침에 관리자 기록이 들어가는 때,
-  // dealsFrom: 이용약관에 조약과 전쟁 등을 고치는 일이 들어가는 때
-  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity, dealsFrom = Infinity }, now) {
-    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom, dealsFrom });
+  // dealsFrom: 이용약관에 조약과 전쟁 등을 고치는 일이 들어가는 때, othersFrom: 처리방침에 관련된 다른 나라의 기록이 들어가는 때
+  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity, dealsFrom = Infinity, othersFrom = namesFrom }, now) {
+    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom, dealsFrom, othersFrom });
     exec(SCHEMA);
     for (const [table, column, type] of ADDED) if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));

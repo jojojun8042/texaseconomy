@@ -7,7 +7,7 @@ import { amount, dateText, td } from './util.js';
 const both = (x) => [x.a, x.b].filter(Boolean);
 const rate = (r) => `${amount(r * 100)}%`;
 export const isLocked = (data) => data.dealsFrom === null || data.now < data.dealsFrom;
-export const LOCKED = '이용약관에 적힌 뒤에 쓸 수 있어요.';
+export const lockedText = (data) => (data.dealsFrom === null ? '이용약관에 적힌 뒤에 쓸 수 있어요.' : `${dateText(data.dealsFrom)}부터 쓸 수 있어요.`);
 
 // 일 하나: name 버튼, hurts 누군가 손해 볼 수 있는지, ask 이름을 적어야 하는지, field 고칠 칸 { k, label, start },
 // only 이 줄에 맞는 일인지, stop 지금 못 하는 까닭, lines [[이름, 전, 뒤]], notes 확인 창의 말
@@ -51,7 +51,7 @@ export const keyOf = (x) => x.no ?? x.id;
 export const worksOf = (kind, x) => Object.entries(DEALS[kind].works).filter(([, w]) => !w.only || w.only(x));
 export const hurtsOf = (w, x, values) => (typeof w.hurts === 'function' ? w.hurts(x, values) : !!w.hurts);
 // 지금 이 일을 할 수 없는 까닭. 할 수 있으면 빈 글자. 값에 따라 달라지는 일(클랜 금고)은 값을 적은 뒤에 본다
-export const stopOf = (w, x, data) => w.stop?.(x) || (!w.hint && isLocked(data) && hurtsOf(w, x) ? LOCKED : '');
+export const stopOf = (w, x, data) => w.stop?.(x) || (!w.hint && isLocked(data) && hurtsOf(w, x) ? lockedText(data) : '');
 
 // 확인 창(Confirm)에 넘길 것
 export function askOf(kind, what, x, values, { reason, cause }, data) {

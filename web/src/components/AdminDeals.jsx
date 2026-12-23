@@ -1,6 +1,6 @@
 // 관리자 화면의 "관계와 거래": 조약, 전쟁, 속국, 항구, 클랜, 대출, 주식 주문을 보고 고친다
 import { useState } from 'react';
-import { askOf, DEALS, hurtsOf, isLocked, keyOf, LOCKED, stopOf, worksOf } from '../adminDeals.js';
+import { askOf, DEALS, hurtsOf, isLocked, keyOf, lockedText, stopOf, worksOf } from '../adminDeals.js';
 import { amount, count, dateText, dayText, td, timeText } from '../util.js';
 import { Confirm } from './AdminNation.jsx';
 import { Empty, Num, Section, Swatch, Tabs } from './Ui.jsx';
@@ -59,13 +59,13 @@ export default function AdminDeals({ data, first = 'treaties', act, onReload }) 
       <div className="deal-kinds"><Tabs list={Object.entries(DEALS).map(([k, d]) => [k, `${d.name} ${count(data[k].length)}`])} value={kind} onChange={(k) => { setKind(k); setOpen(null); }} /></div>
       <Section title={`${name} ${count(list.length)}개`} side={<button className="link" onClick={onReload}>새로 불러오기</button>}>
         <label className="num deal-find"><span>{kind === 'clans' ? '클랜이나 나라 이름으로 찾기' : '나라 이름으로 찾기'}</span><span className="num-box"><input id="deal-query" value={query} onChange={(e) => setQuery(e.target.value)} /></span></label>
-        {shut && shut.length > 0 && list.length > 0 && <p className="banner warn">{shut.join(', ')}: {LOCKED}</p>}
+        {shut && shut.length > 0 && list.length > 0 && <p className="banner warn">{shut.join(', ')}: {lockedText(data)}</p>}
         {list.length ? <ul className="list deals">{list.map((x) => {
           const key = keyOf(x);
           const [title, ...more] = VIEW[kind](x);
           const here = open?.[0] === key;
           const stops = worksOf(kind, x).map(([what, w]) => [what, w, stopOf(w, x, data)]);
-          const why = [...new Set(stops.filter(([, w, s]) => s && !(s === LOCKED && w.hurts === true)).map(([, w, s]) => `${w.name}: ${s}`))];
+          const why = [...new Set(stops.filter(([, w, s]) => s && !(s === lockedText(data) && w.hurts === true)).map(([, w, s]) => `${w.name}: ${s}`))];
           return (
             <li key={key}>
               <p>{title}</p>

@@ -269,3 +269,16 @@ test('이유가 없거나 모르는 일은 하지 않는다', () => {
   for (const what of ['없는일', 'constructor', undefined]) fails(() => g.deal(what, id), /할 수 없는/);
   for (const [what, no] of [['treatyEnd', 99], ['warVoid', 99], ['vassalFree', 'a'], ['portEnd', 99], ['clanName', 99], ['loanPay', 99], ['orderCancel', 99]]) fails(() => g.deal(what, no, { confirm: 'x', cause: 'error', name: '가가' }), /없는|아니/);
 });
+
+test('처리방침에 적은 날 전에는 함께 낀 나라와 클랜 이름을 기록에 남기지 않는다', () => {
+  const g = setup({ namesFrom: 0, othersFrom: kst('2026-12-31T00:00:00') });
+  const pay = () => g.deal('loanPay', nationLoan(g), { confirm: '가나라', reason: '나나라 도움' });
+  pay();
+  assert.deepEqual([last(g).target, last(g).others, last(g).reason], ['a', '[]', '(이름) 도움']);
+  const id = clan(g);
+  g.deal('clanName', id, { name: '새이름' });
+  assert.deepEqual([last(g).target, last(g).others, last(g).extra], ['a', '[]', '']);
+  g.now = kst('2026-12-31T00:00:00');
+  g.deal('clanName', id, { name: '또새이름' });
+  assert.deepEqual([JSON.parse(last(g).others), last(g).extra], [['b'], ' 새이름 → 또새이름']);
+});

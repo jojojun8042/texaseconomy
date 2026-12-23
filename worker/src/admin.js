@@ -69,11 +69,12 @@ export const dropBars = (g, now) => g.run('DELETE FROM barred WHERE until <= ?',
 // ---------- 기록 ----------
 
 // extra에는 누구인지 알 수 있는 것(칸, 이름, 보낸 글)을 따로 담는다. 개인정보처리방침이 바뀌기 전에는 어느 나라인지 남기지 않는다
-// others는 함께 낀 다른 나라들, hide는 이유에 적혀 있으면 가릴 이름들
-export function log(g, admin, action, n, detail, extra, reason, now, { others = [], hide = n ? [n.nick] : [] } = {}) {
+// others는 함께 낀 다른 나라들, hide는 이유에 적혀 있으면 가릴 이름들, from은 이름까지 모두 남기는 때
+export function log(g, admin, action, n, detail, extra, reason, now, { others = [], hide = n ? [n.nick] : [], from = g.namesFrom } = {}) {
   const named = now >= g.namesFrom;
+  const all = named && now >= from;
   g.run('INSERT INTO admin_log (at, admin, action, target, others, detail, extra, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    now, admin, action, n && named ? n.uid : '', JSON.stringify(named ? others : []), detail, named ? extra : '', named ? reason : hide.reduce((s, name) => s.replaceAll(name, '(이름)'), reason));
+    now, admin, action, n && named ? n.uid : '', JSON.stringify(all ? others : []), detail, all ? extra : '', all ? reason : hide.reduce((s, name) => s.replaceAll(name, '(이름)'), reason));
 }
 
 // 게임 기록을 지우면 한 일만 남기고 누구였는지는 지운다
