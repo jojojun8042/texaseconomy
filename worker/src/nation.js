@@ -4,6 +4,7 @@ import { cleanPolicy, DEFAULT_POLICY, PRINT_DAYS, printMoney, START_POP } from '
 import { INDICES, START_INDICES } from '../../shared/indices.js';
 import { legacyTD } from '../../shared/legacy.js';
 import { STUDY_STREAK_LIMIT, acceptStudy, logIntervals, studyTD, verifiedParts } from '../../shared/study.js';
+import { boostAt, eventAt, EVENTS } from '../../shared/events.js';
 import { changedRules, rulesAt } from '../../shared/rules.js';
 import { addDays, DAY, dayKey, dayStart, HOUR } from '../../shared/time.js';
 import { MAX_CONSCRIPT } from '../../shared/war.js';
@@ -16,6 +17,7 @@ import { stockInfo } from './stocks.js';
 import { clanInfo, leaveClan } from './clans.js';
 import { weekGdp } from './ranking.js';
 import { portInfo } from './ports.js';
+import { attendInfo, countStudy, forgetPlay, inviteInfo, joinByInvite } from './play.js';
 import { forgetNation, keepBar, resumeBar, suspension } from './admin.js';
 
 export const RESTING = 7 * DAY;
@@ -33,7 +35,7 @@ export function freeNick(g, uid, nick) {
 // n번째 나라의 색(20~340). 가까운 순번끼리 색이 겹치지 않게 황금각으로 돌린다. 빨강은 전쟁 표시에만 쓴다
 const hueOf = (n) => 20 + Math.round((((200 + n * 137.508) % 360) / 360) * 320);
 
-function register(g, uid, { nick, legacy }, now) {
+function register(g, uid, { nick, legacy, invite }, now) {
   if (g.nation(uid)) fail('이미 나라 이름을 정했어요.');
   nick = freeNick(g, uid, nick);
   const count = Number(g.meta('joined') || 0);
@@ -41,6 +43,7 @@ function register(g, uid, { nick, legacy }, now) {
   g.run('INSERT INTO nations (uid, nick, hue, joined_at, ix, policy, last_sync, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     uid, nick, hueOf(count), now, JSON.stringify(START_INDICES), JSON.stringify(DEFAULT_POLICY), now, now);
   resumeBar(g, uid, now);
+  joinByInvite(g, uid, invite, now);
   g.pay(uid, g.rules.startMoney, '시작 예산', now);
   const bonus = legacyTD(legacy);
   if (bonus > 0 && !g.one('SELECT uid FROM legacy WHERE uid = ?', uid)) {
@@ -158,14 +161,16 @@ function sync(g, uid, { logs }, now) {
   const from = fresh.length ? dayStart(Math.min(...fresh.map((x) => x[0]))) : now;
   // 공부한 날의 숫자로 센다. 숫자가 바뀐 뒤에 가져와도 그 전에 공부한 시간은 옛 숫자다
   const changes = g.changes();
+  const events = g.events();
   const rulesOn = (at) => rulesAt(changes, at);
   const accepted = acceptStudy(g.all('SELECT s, e FROM accepted WHERE uid = ? AND e > ?', uid, from).map((r) => [r.s, r.e]), fresh, rulesOn);
   for (const [s, e] of accepted) g.run('INSERT INTO accepted (uid, s, e) VALUES (?, ?, ?)', uid, s, e);
   const ms = length(accepted);
-  const pay = accepted.reduce((sum, [s, e]) => sum + studyTD(e - s, rulesOn(s)), 0);
+  const pay = accepted.reduce((sum, [s, e]) => sum + studyTD(e - s, rulesOn(s)) * boostAt(events, s).study, 0);
   const td = Math.round(pay * 100) / 100;
   if (td > 0) g.pay(uid, td, `공부 ${Math.round(ms / 60000)}분`, now);
   g.run('UPDATE nations SET study_ms = study_ms + ?, study_td = ?, last_sync = ? WHERE uid = ?', ms, studyPaid(n) + pay, now, uid);
+  countStudy(g, uid, accepted, now);
   g.run('DELETE FROM seen WHERE uid = ? AND end_at < ?', uid, now - 40 * DAY);
   g.run('DELETE FROM accepted WHERE uid = ? AND e < ?', uid, now - 40 * DAY);
   touch(g, uid, now);
@@ -186,7 +191,8 @@ function touch(g, uid, now) {
 const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 
 function me(g, uid, _, now) {
-  const site = { rules: changedRules(g.rules), pause: g.pause(now) };
+  const e = eventAt(g.events(), now);
+  const site = { rules: changedRules(g.rules), pause: g.pause(now), event: e && { kind: e.kind, name: EVENTS[e.kind].name, text: EVENTS[e.kind].text, until: e.until } };
   if (!g.nation(uid)) return { now, nation: null, ...site };
   touch(g, uid, now);
   return { ...nationInfo(g, uid, now), ...site };
@@ -211,7 +217,7 @@ export function nationInfo(g, uid, now) {
     alerts: g.all('SELECT id, at, kind, text, cell FROM alerts WHERE uid = ? ORDER BY id DESC LIMIT 60', uid),
     ledger: g.all('SELECT at, delta, reason, balance FROM ledger WHERE uid = ? ORDER BY id DESC LIMIT 60', uid).map((r) => ({ ...r, delta: round(r.delta), balance: round(r.balance) })),
     badges: g.all('SELECT label, at FROM badges WHERE uid = ? ORDER BY id DESC', uid),
-    loans: loansOf(g, uid, now), treaties: treatiesOf(g, uid, now), ports: portInfo(g, uid, now), vassal: vassalInfo(g, uid, now), wars: warsOf(g, uid, now), allyWars: allyWars(g, uid, now), stocks: stockInfo(g, uid, now), clan: clanInfo(g, uid, now),
+    loans: loansOf(g, uid, now), treaties: treatiesOf(g, uid, now), ports: portInfo(g, uid, now), vassal: vassalInfo(g, uid, now), wars: warsOf(g, uid, now), allyWars: allyWars(g, uid, now), stocks: stockInfo(g, uid, now), clan: clanInfo(g, uid, now), attend: attendInfo(g, uid, now), invite: inviteInfo(g, uid),
   };
 }
 
@@ -240,6 +246,7 @@ function deleteAccount(g, uid, _, now) {
   g.run('DELETE FROM treaties WHERE a = ? OR b = ?', uid, uid);
   g.run('DELETE FROM vassals WHERE uid = ? OR lord = ?', uid, uid);
   g.run('DELETE FROM port_passes WHERE uid = ? OR owner = ?', uid, uid);
+  forgetPlay(g, uid);
   forgetNation(g, uid);
   g.bump();
   return { ok: true };

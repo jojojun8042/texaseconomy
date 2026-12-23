@@ -14,7 +14,7 @@ import { practiceServer } from './practice.js';
 import { cellAllowed, STEPS, wantsTutorial } from './tutorial.js';
 import { mapLabels } from './relations.js';
 import { spreadHues } from './hues.js';
-import { amount, cellTitle, haltText, pauseText, shortCount, unseen } from './util.js';
+import { amount, cellTitle, haltText, pauseText, shortCount, timeLeft, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
 import MapView, { flyTo } from './components/MapView.jsx';
 import { IndexBar, tone } from './components/Ui.jsx';
@@ -33,16 +33,23 @@ import War from './components/War.jsx';
 import Clan from './components/Clan.jsx';
 import Ranking from './components/Ranking.jsx';
 import Settings from './components/Settings.jsx';
+import Attend from './components/Attend.jsx';
+import Invite from './components/Invite.jsx';
+import { keepInvite } from './invite.js';
 import Tutorial from './components/Tutorial.jsx';
 
 const MENU = [
   ['nation', '나라', Nation], ['economy', '경제', Economy], ['land', '땅', Land], ['stock', '주식', Stock], ['bank', '은행', Bank],
   ['diplomacy', '외교', Diplomacy], ['war', '전쟁', War], ['clan', '클랜', Clan], ['rank', '순위', Ranking], ['settings', '설정', Settings],
 ];
+// 메뉴가 아니라 위쪽 단추로 여는 화면
+const EXTRA = [['attend', '연속 출석', Attend], ['invite', '친구 초대', Invite]];
 const NEEDS_CAPITAL = ['nation', 'economy', 'land', 'stock', 'bank', 'diplomacy', 'war', 'clan'];
 const wide = () => window.innerWidth >= 900;
 const POLL = 60000;
 const SYNC_EVERY = 10 * 60000;
+
+keepInvite(globalThis.localStorage, globalThis.location?.search || '');
 
 export default function App() {
   const [user, setUser] = useState(DEV_UID ? { uid: DEV_UID } : undefined);
@@ -211,7 +218,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
 
   const { nation } = me;
   const started = !!nation.capital;
-  const menu = MENU.find(([k]) => k === panel?.name);
+  const menu = [...MENU, ...EXTRA].find(([k]) => k === panel?.name);
   const blocked = menu && !started && NEEDS_CAPITAL.includes(menu[0]);
   const Body = menu?.[2];
   const fresh = unseen(me.alerts, nation.seenAlert).length;
@@ -231,6 +238,9 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
               <div className="roomy"><dt>7일 GDP</dt><dd>{shortCount(nation.weekGdp)} TD</dd></div>
               <div className="roomy"><dt>물가</dt><dd>{amount(nation.cpi)}</dd></div>
             </dl>
+            <div className="top-btns">{EXTRA.map(([k, name]) => (
+              <button key={k} aria-current={panel?.name === k ? 'page' : undefined} aria-label={k === 'attend' ? `${name} ${me.attend.streak}일` : name} title={name} onClick={() => go(panel?.name === k ? null : k)}><Icon name={k} />{k === 'attend' && me.attend.streak > 0 && <b>{me.attend.streak}</b>}</button>
+            ))}</div>
           </div>
           {started && (
             <button className="gauges" onClick={() => go('nation')} aria-label="인구 지수 자세히 보기">
@@ -245,7 +255,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
             </button>
           ))}
         </nav>
-        <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={cue || pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend />{!me.suspended && pauseText(me.pause, now) && <p className="banner warn halt" role="status">{pauseText(me.pause, now)}</p>}{me.suspended && <p className="banner crisis halt" role="status">{haltText(me.suspended)} 보기와 게임 기록 삭제만 할 수 있어요. 이의는 이용약관에 적힌 이메일로 보내 주세요.</p>}</div>
+        <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={cue || pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend />{me.event && started && !panel && <p className="event" role="status"><b>{me.event.name}</b> {me.event.text} {timeLeft(me.event.until, now)} 남았어요.</p>}{!me.suspended && pauseText(me.pause, now) && <p className="banner warn halt" role="status">{pauseText(me.pause, now)}</p>}{me.suspended && <p className="banner crisis halt" role="status">{haltText(me.suspended)} 보기와 게임 기록 삭제만 할 수 있어요. 이의는 이용약관에 적힌 이메일로 보내 주세요.</p>}</div>
         {!started && !panel && !tutorial && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요. 섬에서 시작하면 바닷가에 항구를 지어야 다른 땅으로 갈 수 있어요.</p>}
         {panel && (
           <aside className="panel" aria-label={menu ? menu[1] : '칸'}>

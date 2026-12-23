@@ -1,7 +1,8 @@
 // 관리자 화면의 "규칙과 공지": 점검할 때 멈추기, 공지 올리기, 규칙 숫자 바꾸기. 모든 나라에 한 번에 영향을 준다
 import { useState } from 'react';
 import { RULE_LIST, ruleOf, ruleText } from '../../../shared/rules.js';
-import { koreanTime } from '../../../shared/time.js';
+import { EVENT_DAYS, EVENTS } from '../../../shared/events.js';
+import { addDays, DAY, dayKey, dayKeyStart, koreanTime } from '../../../shared/time.js';
 import { fromLocal, passesSettle, rulesForm, rulesOf } from '../adminSite.js';
 import { count, pauseText, timeText } from '../util.js';
 import { Confirm } from './AdminNation.jsx';
@@ -70,6 +71,44 @@ function Notices({ data, ask }) {
   );
 }
 
+function Events({ data, ask }) {
+  const [kind, setKind] = useState('harvest');
+  const [from, setFrom] = useState('');
+  const [days, setDays] = useState(7);
+  const today = dayKey(data.now);
+  const start = from || today;
+  const e = EVENTS[kind];
+  const span = (x) => `${koreanTime(x.from)}부터 ${koreanTime(x.until)}까지`;
+  const check = () => ask({
+    title: '이벤트 열기', lines: [], button: '열기', done: '이벤트를 열었어요. 공지도 올라갔어요.', op: 'adminEvent', body: { kind, from: start === today ? null : start, days },
+    quote: <><b>{e.name}</b><p>{e.text}</p><p>{span({ from: dayKeyStart(start), until: dayKeyStart(start) + days * DAY })}</p></>,
+    notes: ['모든 나라에 적용되고, 공지가 저절로 올라가요.', ...(start === today ? [kind === 'exam' ? '오늘 이미 돈으로 받은 공부는 그대로예요.' : '내일 새벽 5시 정산부터 늘어난 돈이 들어와요.'] : [])],
+  });
+  return (
+    <Section title="이벤트 열기">
+      <p className="muted">정한 기간 동안 모든 나라의 수입 하나가 늘어나요. 한 번에 하나씩 열 수 있어요.</p>
+      <div className="admin-grid">
+        <label className="num"><span>이벤트</span><select id="event-kind" value={kind} onChange={(x) => setKind(x.target.value)}>{Object.entries(EVENTS).map(([k, x]) => <option key={k} value={k}>{x.name}: {x.text}</option>)}</select></label>
+        <label className="num"><span>시작하는 날</span><span className="num-box"><input id="event-from" type="date" min={today} max={addDays(today, 365)} value={start} onChange={(x) => setFrom(x.target.value)} /></span></label>
+        <Num id="event-days" label="기간" value={days} onChange={setDays} min={1} max={EVENT_DAYS} unit="일" />
+      </div>
+      <button className="btn solid" disabled={!Number.isInteger(days) || days < 1 || days > EVENT_DAYS || start < today} onClick={check}>확인하기</button>
+      {data.events.length > 0 && <ul className="list">{data.events.map((x) => {
+        const on = x.from <= data.now && data.now < x.until;
+        const over = x.until <= data.now;
+        const ending = on && x.until <= dayKeyStart(addDays(today, 1));
+        return (
+          <li key={x.id}>
+            <p><b>{EVENTS[x.kind].name}</b><span className={`tag ${on ? 'green' : ''}`}>{over ? '끝났어요' : on ? '지금 하고 있어요' : '예정'}</span></p>
+            <small className="muted line">{span(x)}</small>
+            {!over && !ending && <div className="deal-btns"><button className="btn mini-btn" onClick={() => ask({ title: on ? '이벤트 끝내기' : '이벤트 취소하기', lines: [], quote: EVENTS[x.kind].name, notes: [on ? '다음 새벽 5시에 끝나고, 일찍 끝난다는 공지가 올라가요.' : '이벤트를 하지 않고 공지도 내려요. 이미 본 사람에게서는 지울 수 없어요.'], button: on ? '끝내기' : '취소하기', done: on ? '다음 새벽 5시에 끝나요.' : '이벤트를 취소했어요.', op: 'adminEventEnd', body: { id: x.id } })}>{on ? '끝내기' : '취소하기'}</button></div>}
+          </li>
+        );
+      })}</ul>}
+    </Section>
+  );
+}
+
 function Coming({ c, data, ask }) {
   const [reason, setReason] = useState('');
   const [open, setOpen] = useState(false);
@@ -122,6 +161,7 @@ export default function AdminSite({ data, act }) {
   return (
     <>
       <Pause key={data.pause ? `${data.pause.until}` : 'none'} data={data} ask={setAsk} />
+      <Events key={`e${data.events.length}`} data={data} ask={setAsk} />
       <Notices data={data} ask={setAsk} />
       <Rules key={data.changes.map((c) => c.id).join()} data={data} ask={setAsk} />
       {ask && <Confirm ask={ask} onClose={() => setAsk(null)} onYes={async (body) => { await act(ask.op, body, ask.done); ask.after?.(); }} />}

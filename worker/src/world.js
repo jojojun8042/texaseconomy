@@ -14,6 +14,9 @@ const OTHERS_FROM = Date.parse('2026-12-31T00:00:00+09:00');
 // 이때부터 타이머로 확인된 공부만 돈으로 친다. 저장소 Variables에 VERIFY_FROM을 적으면 그 시각이 앞선다
 const VERIFY_FROM = Date.parse('2026-12-30T05:00:00+09:00');
 
+// 연속 출석과 친구 초대에 쓰는 정보를 처리방침에 넣는 것 (공지일 2026년 12월 23일). 새벽 5시에 날이 바뀌므로 출석은 31일 새벽 5시부터 센다
+const PLAY_FROM = Date.parse('2026-12-31T00:00:00+09:00');
+
 export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -24,7 +27,7 @@ export class World extends DurableObject {
       atomic: (fn) => store.transactionSync(fn),
       land: decodeLand(landFile),
       verifyFrom: Date.parse(env.VERIFY_FROM) || VERIFY_FROM, // 비어 있거나 잘못 적었으면 위의 시각을 쓴다
-      limitsFrom: LIMITS_FROM, namesFrom: NAMES_FROM, dealsFrom: DEALS_FROM, othersFrom: OTHERS_FROM,
+      limitsFrom: LIMITS_FROM, namesFrom: NAMES_FROM, dealsFrom: DEALS_FROM, othersFrom: OTHERS_FROM, playFrom: PLAY_FROM,
     }, Date.now());
   }
 

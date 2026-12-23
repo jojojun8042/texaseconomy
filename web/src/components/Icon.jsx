@@ -10,6 +10,8 @@ export const SHAPES = {
   clan: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2 .8 3.2 2.7 3.5 5.5"/>',
   rank: '<path d="M9 21V4h6v17M3 21v-9h6v9M15 21V9h6v12z"/>',
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  attend: '<rect x="4" y="5.5" width="16" height="15" rx="1.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2.2 2.2L15.5 13"/>',
+  invite: '<circle cx="9.5" cy="8" r="3.5"/><path d="M3 20c.5-4 3-6 6.5-6 1.6 0 3 .4 4 1.2M18.5 13.5v7M15 17h7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',

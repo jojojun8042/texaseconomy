@@ -1,9 +1,10 @@
 // 관리자 화면의 "규칙과 공지": 규칙 숫자 바꾸기, 공지 올리기, 점검할 때 게임 멈추기.
 // 모든 나라에 한 번에 영향을 준다. 관리자인지는 game.js가 요청마다 확인한다
 import { josa } from '../../shared/josa.js';
-import { fail } from './game.js';
+import { fail, integer } from './game.js';
 import { cleanRule, isBad, ruleOf, rulesAt, ruleText } from '../../shared/rules.js';
-import { DAY, dayStart, koreanTime, MINUTE } from '../../shared/time.js';
+import { EVENT_DAYS, EVENTS } from '../../shared/events.js';
+import { addDays, DAY, dayKeyStart, dayStart, koreanTime, MINUTE } from '../../shared/time.js';
 import { log, reasonOf, text } from './admin.js';
 
 const TOLD = 7 * DAY; // 나라에 불리한 변경은 이만큼 미리 알린다
@@ -19,7 +20,7 @@ const post = (g, title, lines, now, rule = 0) => g.run('INSERT INTO notices (at,
 
 function mine(g, id) {
   const n = g.one('SELECT * FROM notices WHERE id = ?', Number(id)) || fail('없는 공지예요.', 404);
-  if (n.rule) fail('저절로 올라간 규칙 공지는 고치거나 내릴 수 없어요. 규칙 바꾸기를 취소하면 내려가요.');
+  if (n.rule) fail('저절로 올라간 규칙 공지는 고치거나 내릴 수 없어요. 규칙 바꾸기나 이벤트를 취소하면 내려가요.');
   if (!n.live) fail('이미 내린 공지예요.');
   return n;
 }
@@ -93,6 +94,48 @@ function adminRulesCancel(g, uid, { id, reason }, now) {
   return adminSite(g, uid, {}, now);
 }
 
+// ---------- 이벤트 ----------
+
+// from: 시작하는 날(새벽 5시부터). null이면 오늘이고, 오늘 새벽 5시부터로 친다
+function adminEvent(g, uid, { kind, from, days }, now) {
+  if (!Object.hasOwn(EVENTS, String(kind))) fail('없는 이벤트예요.');
+  days = integer(days, '기간', 1, EVENT_DAYS);
+  const start = from === null ? dayStart(now) : dayKeyStart(String(from));
+  if (!Number.isFinite(start) || (from !== null && addDays(from, 0) !== from)) fail('시작하는 날짜를 다시 골라 주세요.');
+  if (start < dayStart(now)) fail('시작하는 날은 오늘이나 그 뒤로 정해 주세요.');
+  const until = start + days * DAY;
+  const all = g.events();
+  const other = all.find((e) => e.from < until && start < e.until);
+  if (other) fail(`${EVENTS[other.kind].name} 이벤트와 날짜가 겹쳐요. 한 번에 하나만 열 수 있어요.`);
+  const id = Number(g.meta('event_no') || 0) + 1;
+  g.setMeta('event_no', id);
+  g.setMeta('events', JSON.stringify([...all, { id, kind, from: start, until }].slice(-50)));
+  g.useRules(now);
+  const { name, text } = EVENTS[kind];
+  post(g, `${name} 이벤트가 열려요`, [text, `${start <= now ? '지금' : `${day(start)} 새벽 5시`}부터 ${day(until)} 새벽 5시까지예요.`], now, -id);
+  log(g, uid, 'event', null, `이벤트 열기: ${name}, ${day(start)}부터 ${days}일`, '', '', now);
+  return adminSite(g, uid, {}, now);
+}
+
+// 시작 전이면 없던 일로 하고, 하고 있으면 다음 새벽 5시에 끝낸다
+function adminEventEnd(g, uid, { id }, now) {
+  const all = g.events();
+  const e = all.find((x) => x.id === id) || fail('그런 이벤트가 없어요.', 404);
+  const { name } = EVENTS[e.kind];
+  const next = dayStart(now) + DAY;
+  if (e.from > now) {
+    g.setMeta('events', JSON.stringify(all.filter((x) => x !== e)));
+    g.run('UPDATE notices SET live = 0 WHERE rule = ?', -id);
+  } else {
+    if (e.until <= next) fail('이미 끝났거나 다음 새벽 5시에 끝나는 이벤트예요.');
+    g.setMeta('events', JSON.stringify(all.map((x) => (x === e ? { ...e, until: next } : x))));
+    g.run('UPDATE notices SET live = 0 WHERE rule = ?', -id);
+    post(g, `${name} 이벤트가 일찍 끝나요`, [`${day(next)} 새벽 5시에 끝나요.`], now, -id);
+  }
+  log(g, uid, 'eventEnd', null, `이벤트 ${e.from > now ? '취소' : '끝내기'}: ${name}`, '', '', now);
+  return adminSite(g, uid, {}, now);
+}
+
 // ---------- 점검 ----------
 
 // from이 null이면 지금부터. 이미 멈춰 있으면 끝나는 시각과 이유만 바꾼다
@@ -125,10 +168,11 @@ function adminSite(g, _uid, _, now) {
   const all = g.changes();
   return {
     now, rules: g.rules, nextDay: dayStart(now) + DAY, told: TOLD, pause: g.pause(now), wars: g.one("SELECT COUNT(*) AS n FROM wars WHERE state = 'on'").n,
+    events: g.events().reverse(),
     // 바꾸기로 한 목록. 늦게 정한 것부터
     changes: all.map((c) => ({ id: c.id, from: c.from, items: Object.entries(c.set).map(([key, to]) => ({ key, was: rulesAt(all, c.from - 1)[key], to })) })).reverse(),
     notices: g.all('SELECT * FROM notices ORDER BY id DESC LIMIT 50').map((n) => ({ ...notice(n), live: !!n.live && n.at >= now - SHOWN, auto: !!n.rule })),
   };
 }
 
-export const ops = { adminSite, adminRules, adminRulesCancel, adminNotice, adminNoticeDown, adminPause, adminResume };
+export const ops = { adminSite, adminRules, adminRulesCancel, adminNotice, adminNoticeDown, adminPause, adminResume, adminEvent, adminEventEnd };

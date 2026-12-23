@@ -3,6 +3,7 @@
 import { josa } from '../../shared/josa.js';
 import { ADDED, SCHEMA } from './schema.js';
 import { rulesAt } from '../../shared/rules.js';
+import { boostAt } from '../../shared/events.js';
 import { DAY, dayStart, koreanTime } from '../../shared/time.js';
 import * as nation from './nation.js';
 import * as lands from './lands.js';
@@ -16,6 +17,7 @@ import * as ports from './ports.js';
 import * as admin from './admin.js';
 import * as adminDeals from './adminDeals.js';
 import * as adminSite from './adminSite.js';
+import * as play from './play.js';
 import { effectsOf, settleDay } from './settle.js';
 
 // 플레이어에게 그대로 보여 줘도 되는 오류
@@ -29,7 +31,7 @@ export const fail = (message, status) => { throw new GameError(message, status);
 
 // 파일들이 서로를 불러와서, 모두 읽힌 다음인 첫 요청 때 모은다
 let OPS = null;
-const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops, ...adminDeals.ops, ...adminSite.ops });
+const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops, ...adminDeals.ops, ...adminSite.ops, ...play.ops });
 const isAdminOp = (op) => [admin, adminDeals, adminSite].some((m) => Object.hasOwn(m.ops, op));
 // 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
 const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
@@ -37,9 +39,10 @@ const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'pre
 export class Game {
   // store: { sql(질의, ...값) → 줄 목록, exec(여러 문장), atomic(함수) }
   // limitsFrom: 이용약관에 회수와 정지가 들어가는 때, namesFrom: 개인정보처리방침에 관리자 기록이 들어가는 때,
-  // dealsFrom: 이용약관에 조약과 전쟁 등을 고치는 일이 들어가는 때, othersFrom: 처리방침에 관련된 다른 나라의 기록이 들어가는 때
-  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity, dealsFrom = Infinity, othersFrom = namesFrom }, now) {
-    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom, dealsFrom, othersFrom });
+  // dealsFrom: 이용약관에 조약과 전쟁 등을 고치는 일이 들어가는 때, othersFrom: 처리방침에 관련된 다른 나라의 기록이 들어가는 때,
+  // playFrom: 처리방침에 연속 출석과 친구 초대가 들어가는 때
+  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity, dealsFrom = Infinity, othersFrom = namesFrom, playFrom = Infinity }, now) {
+    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom, dealsFrom, othersFrom, playFrom });
     exec(SCHEMA);
     for (const [table, column, type] of ADDED) if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
@@ -63,7 +66,13 @@ export class Game {
 
   // 규칙 숫자를 바꾼 목록 [{ id, from, set }]. rules는 지금 쓰는 숫자들이다
   changes() { return JSON.parse(this.meta('rules') || '[]'); }
-  useRules(at) { this.rules = rulesAt(this.changes(), at); }
+  useRules(at) {
+    this.rules = rulesAt(this.changes(), at);
+    this.boost = boostAt(this.events(), at);
+  }
+
+  // 관리자가 연 이벤트 [{ id, kind, from, until }]. boost는 지금 하고 있는 이벤트가 수입에 곱하는 값들이다
+  events() { return JSON.parse(this.meta('events') || '[]'); }
 
   // 하고 있거나 하기로 한 점검 { from, until, reason }. 끝나는 시각이 지나면 없는 것으로 친다
   pause(now) {

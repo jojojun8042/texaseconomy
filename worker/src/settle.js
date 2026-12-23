@@ -40,20 +40,21 @@ function plan(g, n, now, zone, luck) {
 
   const income = dailyMoney({ ...people, indices: ix, taxes, taxBoost: eff.tax });
   const works = cells.filter((c) => c.farms + c.factories).map((c) => ({ ...c, ...cellBonus(c.cell) }));
-  let facility = facilityIncome(works, ix, g.rules);
+  const rules = { ...g.rules, farmIncome: g.rules.farmIncome * g.boost.farm, factoryIncome: g.rules.factoryIncome * g.boost.factory }; // 이벤트
+  let facility = facilityIncome(works, ix, rules);
   let riot = null;
   if (luck && ix.happy < CRISIS && works.length) {
     // 폭동: 시설 하나가 하루 멈춘다
     riot = works[Math.floor(luck() * works.length)];
     const stopped = riot.factories ? { ...riot, factories: 1, farms: 0 } : { ...riot, farms: 1, factories: 0 };
-    facility -= facilityIncome([stopped], ix, g.rules);
+    facility -= facilityIncome([stopped], ix, rules);
   }
   const sum = (k) => cells.reduce((s, c) => s + c[k], 0);
   const upkeep = Object.entries(COLUMN).reduce((s, [kind, column]) => s + sum(column) * dailyUpkeep(kind, g.rules), 0);
   const army = n.soldiers * g.rules.soldierUpkeep;
 
   // 관광 수입은 관광 예산을 실제로 낸 만큼 늘어난다. 먼저 예산 없이 계산해서 낼 수 있는 비율을 정한다
-  const tour = (budget) => tourismIncome({ base: eff.tour, budget, pop: n.pop, airport: eff.airport, safety: ix.safety });
+  const tour = (budget) => tourismIncome({ base: eff.tour * g.boost.tour, budget, pop: n.pop, airport: eff.airport, safety: ix.safety });
   const wanted = Object.values(budgets).reduce((s, v) => s + v, 0);
   const have = Math.max(0, n.treasury + income.tax + facility + tour(0) - upkeep - army);
   const share = wanted > 0 ? Math.min(1, have / wanted) : 1;

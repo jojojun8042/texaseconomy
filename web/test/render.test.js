@@ -10,7 +10,7 @@ import { STOCKS } from '../../shared/stocks.js';
 
 let vite;
 before(async () => {
-  globalThis.location = { search: '?dev=a' };
+  globalThis.location = { search: '?dev=a', origin: 'https://economy.texaschess.kr' };
   globalThis.window = { matchMedia: () => ({ matches: false }) };
   vite = await createServer({ root: new URL('..', import.meta.url).pathname, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 });
@@ -213,4 +213,37 @@ test('규칙 숫자를 바꾸면 화면에 적힌 숫자도 모두 따라 바뀐
   const info = g.do('a', 'cell', { cell: step(1) });
   const html = renderToString(React.createElement(Game.Provider, { value: game }, React.createElement(Mine, { info, row: game.me.cells.find((c) => c.cell === step(1)) }))).replaceAll('<!-- -->', '');
   for (const t of [/하루 13 TD/, /하루 37 TD/, /250 TD에 짓기/, /하루 유지비 5 TD/]) assert.match(html, t);
+});
+
+// ---------- 출석, 초대, 이벤트 ----------
+
+const plain = (html) => html.replaceAll('<!-- -->', '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+test('출석 달력에 출석한 날과 받은 보상, 이어 가면 받을 보상이 보인다', async () => {
+  const g = newGame({ playFrom: 0 });
+  join(g, 'a', HOME);
+  for (let i = 0; i < 3; i++) { const s = g.now; g.now += HOUR; g.do('a', 'sync', { logs: [{ id: `c${i}`, end: g.now, segs: [['s', s, g.now]] }] }); if (i < 2) { g.nextDay(); g.now += 5 * HOUR; } }
+  const html = await draw('Attend', view(g, 'a'));
+  assert.match(plain(html), /3일 연속/);
+  assert.match(plain(html), /2026년 12월/);
+  assert.equal(html.match(/class="day came/g).length, 3);
+  assert.match(html, /12월 24일, 출석, 100 TD 받음/);
+  assert.match(html, /12월 28일, 이어 가면 300 TD/);
+});
+
+test('켜지기 전에는 언제부터인지 알려 준다', async () => {
+  const g = newGame({ playFrom: kst('2026-12-31T00:00:00') });
+  join(g, 'a', HOME);
+  assert.match(plain(await draw('Attend', view(g, 'a'))), /12월 31일 새벽 5시부터/);
+  assert.match(plain(await draw('Invite', view(g, 'a'))), /12월 31일부터/);
+});
+
+test('친구 초대에 링크와 초대한 친구가 보인다', async () => {
+  const g = newGame({ playFrom: 0 });
+  join(g, 'a', HOME);
+  g.do('a', 'inviteCode');
+  g.do('b', 'register', { nick: '친구나라', invite: g.nation('a').invite });
+  const html = plain(await draw('Invite', view(g, 'a')));
+  assert.match(html, /500 TD/);
+  assert.match(html, /친구나라 아직 3시간이 안 됐어요/);
 });

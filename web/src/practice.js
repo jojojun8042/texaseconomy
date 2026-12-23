@@ -53,7 +53,7 @@ export function practiceServer(land, clock = Date.now) {
       indices: Object.fromEntries(INDICES.map((k) => [k, round(s.indices[k], 1)])), policy: s.policy, printed: false, weekGdp: round(sum(s.gdp.map((d) => d.real))), studyMs: s.studyMs, lastSync: now(), seenAlert: 0,
       forecast: s.capital ? forecast(s) : null,
     },
-    cells: s.cells, gdp: s.gdp, alerts: [], ledger: [], badges: [], loans: { offers: [] }, treaties: { offers: [], list: [] }, ports: { offers: [], borrowed: [] }, wars: [], clan: { mine: null },
+    cells: s.cells, gdp: s.gdp, alerts: [], ledger: [], badges: [], loans: { offers: [] }, treaties: { offers: [], list: [] }, ports: { offers: [], borrowed: [] }, wars: [], clan: { mine: null }, attend: { from: null, day: dayKey(now()), today: false, todayMs: 0, streak: 0, days: [] }, invite: { code: null, waiting: false, friends: [] }, event: null,
   });
 
   const READS = {

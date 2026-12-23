@@ -205,3 +205,16 @@ summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; al
   .admin-sum { grid-template-columns: 1fr 1fr; } .admin-land { grid-template-columns: minmax(0, 1fr); } .admin-map { height: 46vh; } .admin-grid { grid-template-columns: 1fr 1fr; } .admin-filter .num { flex: 1 1 140px; }
 }
 .rule-group { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; } .rule-group h3 { font-size: 1rem; font-weight: 700; margin: 0; } .rule-group small { display: block; margin-top: 4px; } .list small.line { display: block; }
+
+/* 위쪽 단추, 출석 달력, 초대, 이벤트 */
+.top-btns { display: flex; gap: 6px; } .top-btns button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; padding: 0 9px; border-radius: 6px; color: var(--on-head); font-variant-numeric: tabular-nums; } .top-btns button:hover, .top-btns [aria-current] { background: #ffffff24; } .top-btns b { color: var(--gold); } .top-btns button:focus-visible { outline-color: var(--gold); }
+.streak b { font-size: 1.75rem; line-height: 1.2; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; } .cal-head h2 { font-size: 1.0625rem; } .flip svg { transform: scaleX(-1); }
+.cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; } .cal-week { text-align: center; font-size: .8125rem; color: var(--muted); }
+.day { height: 50px; border-radius: 5px; background: var(--soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: .875rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.day.came { background: var(--main); color: var(--on-main); font-weight: 700; } .day.now { box-shadow: 0 0 0 2px var(--ink); }
+.day b, .cal-key b { background: var(--gold); color: var(--gold-ink); border-radius: 3px; padding: 0 4px; font-size: .75rem; } .day b.next, .cal-key b.next { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted); }
+.cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 10px; } .cal-key b { margin-left: 8px; } .key-came { width: 14px; height: 14px; border-radius: 3px; background: var(--main); }
+.invite-link { background: var(--soft); border-radius: 6px; padding: 10px 12px; overflow-wrap: anywhere; user-select: all; }
+.event { position: absolute; z-index: 1; top: 12px; left: 12px; right: 60px; width: fit-content; background: var(--gold); color: var(--gold-ink); padding: 8px 12px; border-radius: 6px; font-size: .9375rem; } .event + .halt { top: 72px; }
+.good-banner { background: var(--gold); color: var(--gold-ink); }

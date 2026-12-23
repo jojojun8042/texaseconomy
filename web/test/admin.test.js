@@ -182,3 +182,10 @@ test('규칙과 공지: 숫자, 예정, 공지, 점검이 그려지고 불리한
   const html = await draw('AdminSite', 'default', { data: g.boss('adminSite'), act() {} });
   for (const t of ['지금 0.3%, 바뀐 뒤 0.5%', '취소하기', '새 소식', '내리기', '저절로 올라간 공지', '점검 중이라', '점검 끝내기']) assert.ok(html.includes(t), t);
 });
+
+test('이벤트를 고르고 열 수 있고, 연 이벤트에는 끝내기가 있다', async () => {
+  const g = world();
+  g.boss('adminEvent', { kind: 'harvest', from: null, days: 3 });
+  const html = await draw('AdminSite', 'default', { data: g.boss('adminSite'), act() {} });
+  for (const t of ['이벤트 열기', '풍년', '경기 호황', '관광 주간', '시험 기간', '지금 하고 있어요', '끝내기']) assert.ok(html.includes(t), t);
+});

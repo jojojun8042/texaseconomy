@@ -45,7 +45,8 @@ test('조약과 전쟁 등의 조정은 새로 공지하고 꽉 찬 30일, 관�
 });
 
 test('가장 새 공지 하나만 뜨므로, 앞 공지에 적은 약속도 모두 담는다', () => {
-  const [now, deals, rules] = NOTICES;
+  const [play, now, deals, rules] = NOTICES;
+  assert.deepEqual(play.lines.slice(-now.lines.length), now.lines);
   assert.equal(rules.id, '2026-12-22-rules');
   assert.deepEqual(deals.lines.slice(-rules.lines.length), rules.lines);
   assert.deepEqual(now.lines.slice(-deals.lines.length), deals.lines);
@@ -57,4 +58,14 @@ test('공부 확인은 공지와 도움말에 적은 12월 30일 새벽 5시에 
   const when = '12월 30일 새벽 5시부터';
   assert.ok(NOTICES[0].lines.some((x) => x.startsWith(`${when} 텍사스 플래너의 타이머로 확인된 공부 시간만`)));
   assert.ok(read('web/src/components/Help.jsx').includes(`${when}는 타이머로 확인된 시간만`));
+});
+
+test('연속 출석과 친구 초대는 방침 변경을 알리고 꽉 찬 7일이 지나야 켜진다', () => {
+  const notice = NOTICES.find((n) => n.id === '2026-12-23-play');
+  const from = starts('PLAY_FROM');
+  assert.ok(from - parse(notice.date) > 7 * DAY);
+  const privacy = read('web/public/privacy.html');
+  assert.ok(privacy.split(`${korean(from)}부터`).length > 5, '목적, 항목, 보유 기간, 보이는 정보, 자동 수집');
+  assert.ok(privacy.includes(`연속 출석과 친구 초대 관련 변경 내용은 ${notice.date}에 알리고 ${korean(from)}부터 적용됩니다`));
+  assert.ok(notice.lines[0].startsWith(korean(from)));
 });

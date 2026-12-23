@@ -88,6 +88,7 @@ function Overview() {
   return (
     <>
       {danger.length > 0 && <p className={`banner ${danger.some((k) => nation.indices[k] < CRISIS) ? 'crisis' : 'warn'}`}>{danger.map((k) => INDEX_NAMES[k]).join(', ')} 지수가 위험해요. 지수를 눌러서 올리는 방법을 확인해 주세요.</p>}
+      {me.event && <p className="banner good-banner"><b>{me.event.name}</b> {me.event.text} {timeText(me.event.until)}까지예요.</p>}
       <Section title="인구 지수" side={<span className="muted small">세모는 내일 새벽 5시 값이에요</span>}>
         {INDICES.map((k) => <IndexRow key={k} k={k} value={nation.indices[k]} next={f.indices[k]} why={f.why[k]} />)}
       </Section>
