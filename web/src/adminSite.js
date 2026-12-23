@@ -5,7 +5,7 @@ import { DAY, dayStart, MINUTE } from '../../shared/time.js';
 // 칸에 보일 숫자. %는 100을 곱해서 보여 준다
 export const rulesForm = (rules) => Object.fromEntries(RULE_LIST.map((r) => [r.key, shown(r.key, rules[r.key])]));
 
-// 고친 것만 골라낸다. bad: 불리해지는 것의 이름들, from: 바뀌는 때
+// 고친 것만 골라낸다. bad: 불리해지는 것의 이름들, mixed: 이로운 것도 섞였는지, from: 바뀌는 때
 export function rulesOf({ rules, nextDay, told }, form) {
   const values = RULE_LIST.map(({ key }) => [key, rules[key], form[key] === null ? null : cleanRule(key, stored(key, form[key]))]);
   const changed = values.filter(([, was, to]) => to !== null && to !== was);
@@ -14,7 +14,7 @@ export function rulesOf({ rules, nextDay, told }, form) {
     ok: values.every(([, , to]) => to !== null),
     changes: Object.fromEntries(changed.map(([key, from, to]) => [key, { from, to }])),
     lines: changed.map(([key, was, to]) => [ruleOf(key).name, ruleText(key, was), ruleText(key, to)]),
-    bad, from: nextDay + (bad.length ? told : 0),
+    bad, mixed: bad.length > 0 && bad.length < changed.length, from: nextDay + (bad.length ? told : 0),
   };
 }
 

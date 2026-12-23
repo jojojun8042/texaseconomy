@@ -35,8 +35,8 @@ function Pause({ data, ask }) {
         {!on && <label className="num"><span>시작</span><select id="pause-when" value={when} onChange={(e) => setWhen(e.target.value)}><option value="now">지금 바로</option><option value="at">시각 정하기</option></select></label>}
         {!on && when === 'at' && <label className="num"><span>시작할 시각 (한국 시각)</span><span className="num-box"><input id="pause-at" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></span></label>}
         <label className="num"><span>길이</span><select id="pause-minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{LENGTHS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label>
-        <Text id="pause-reason" label="이유 (모두에게 보여요)" value={reason} onChange={setReason} max={100} />
       </div>
+      <Text id="pause-reason" label="이유 (모두에게 보여요)" value={reason} onChange={setReason} max={100} />
       <button className="btn solid" disabled={!ready} onClick={check}>확인하기</button>
     </Section>
   );
@@ -51,7 +51,7 @@ function Notices({ data, ask }) {
   const check = () => ask({
     title: id ? '공지 고치기' : '공지 올리기', lines: [], button: id ? '고치기' : '올리기', done: id ? '공지를 고쳤어요.' : '공지를 올렸어요.', op: 'adminNotice', body: form, after: () => setForm(EMPTY),
     quote: <><b>{form.title.trim()}</b>{lines.map((x, i) => <p key={i}>{x}</p>)}</>,
-    notes: id ? ['이미 닫은 사람에게는 다시 보이지 않아요.'] : ['로그인하지 않은 사람까지 모두에게 한 번씩 떠요. 30일 동안 보여요.', '올린 뒤에 고치거나 내릴 수 있어요. 이미 본 사람은 되돌릴 수 없어요.'],
+    notes: id ? ['이미 닫은 사람에게는 다시 보이지 않아요.'] : ['로그인하지 않은 사람까지 모두에게 한 번씩 떠요. 30일 동안 보여요.', '올린 뒤에 고치거나 내릴 수 있어요. 이미 본 사람에게서는 지울 수 없어요.'],
   });
   return (
     <Section title={id ? '공지 고치기' : '공지 올리기'} side={id && <button className="link" onClick={() => setForm(EMPTY)}>그만두기</button>}>
@@ -94,7 +94,7 @@ function Rules({ data, ask }) {
   const check = () => ask({
     title: '규칙 숫자 바꾸기', lines: edit.lines, button: '바꾸기', done: '바꾸기로 했어요. 공지도 올라갔어요.', op: 'adminRules', body: { changes: edit.changes, reason },
     notes: [`${koreanTime(edit.from)}부터 모든 나라에 적용돼요. 그 전에는 취소할 수 있어요.`,
-      ...(edit.bad.length ? [`나라에 불리해질 수 있는 숫자(${edit.bad.join(', ')})가 있어서 7일 먼저 알려요. 나머지를 빨리 바꾸려면 따로 정해 주세요.`] : []),
+      ...(edit.bad.length ? [`나라에 불리해질 수 있는 숫자(${edit.bad.join(', ')})가 있어서 7일 먼저 알려요.${edit.mixed ? ' 이로운 숫자를 더 빨리 바꾸려면 따로 정해 주세요.' : ''}`] : []),
       '바꾸기 전과 뒤, 이유를 적은 공지가 바로 모두에게 떠요.'],
   });
   return (
@@ -107,7 +107,7 @@ function Rules({ data, ask }) {
             const next = coming.get(r.key);
             const now = `지금 ${ruleText(r.key, data.rules[r.key])}`;
             return next ? <div key={r.key} className="num"><span>{r.name}</span><p className="small">{now}, {koreanTime(next[0]).split(' ').slice(0, 2).join(' ')}부터 {ruleText(r.key, next[1])}</p></div>
-              : <div key={r.key}><Num id={`r-${r.key}`} label={r.name} value={form[r.key]} onChange={(v) => setForm((f) => ({ ...f, [r.key]: v }))} min={r.min} max={r.max} step={r.step} unit={r.unit} /><small className="muted">{now}. {r.min.toLocaleString('en-US')}~{r.max.toLocaleString('en-US')}, {r.step}씩</small></div>;
+              : <div key={r.key}><Num id={`r-${r.key}`} label={r.name} value={form[r.key]} onChange={(v) => setForm((f) => ({ ...f, [r.key]: v }))} min={r.min} max={r.max} step={r.step} unit={r.unit} /><small className="muted">{now}. {r.min.toLocaleString('en-US')}~{r.max.toLocaleString('en-US')}, {r.step.toLocaleString('en-US')} 단위</small></div>;
           })}</div></div>
         ))}
         <Text id="rules-reason" label="바꾸는 이유 (공지에 보여요)" value={reason} onChange={setReason} max={100} />
