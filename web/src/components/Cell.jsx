@@ -1,10 +1,10 @@
 // 지도에서 고른 칸 하나
 import { useEffect, useState } from 'react';
-import { useGame } from '../game.js';
+import { useGame, useRules } from '../game.js';
 import { builtText, cellTitle, dayText, percent, td, timeLeft } from '../util.js';
-import { BUILDINGS, dailyUpkeep } from '../../../shared/economy.js';
+import { buildCost, BUILDINGS, dailyUpkeep } from '../../../shared/economy.js';
 import { cellBonus, effectText, landmarkFactor, landmarksNear } from '../../../shared/landmarks.js';
-import { DEMOLISH_BACK, MAX_BUILDINGS, SALE_MAX, SALE_MIN, SELL_BACK } from '../../../shared/market.js';
+import { MAX_BUILDINGS, SALE_MAX, SALE_MIN } from '../../../shared/market.js';
 import { PORT_REACH } from '../../../shared/port.js';
 import { josa } from '../../../shared/josa.js';
 import { gridDisk } from '../../../shared/hex.js';
@@ -14,7 +14,7 @@ import SeaButton from './SeaButton.jsx';
 import RelationTags from './RelationTags.jsx';
 
 const FIELD = { farm: 'farms', factory: 'factories', house: 'houses', fort: 'forts', port: 'ports' };
-const WHAT = { farm: '하루 10 TD, 식량 +0.5', factory: '하루 30 TD, 환경 -0.5', house: '살 수 있는 인구 +250명, 인구 증가 +0.1%p', fort: '1.5배 센 공격에만 뚫려요', port: '바다 건너 땅을 살 수 있어요' };
+const whatOf = (r) => ({ farm: `하루 ${td(r.farmIncome)}, 식량 +0.5`, factory: `하루 ${td(r.factoryIncome)}, 환경 -0.5`, house: '살 수 있는 인구 +250명, 인구 증가 +0.1%p', fort: '1.5배 센 공격에만 뚫려요', port: '바다 건너 땅을 살 수 있어요' });
 
 function Landmarks({ cell }) {
   const { setReach, reach } = useGame();
@@ -35,6 +35,8 @@ function Landmarks({ cell }) {
 
 export function Mine({ info, row }) {
   const { me, act, land } = useGame();
+  const rules = useRules();
+  const what = whatOf(rules);
   const [price, setPrice] = useState(info.price);
   const { cell } = info;
   const isCapital = cell === me.nation.capital;
@@ -50,9 +52,9 @@ export function Mine({ info, row }) {
         {kinds.length > 0 && (
           <ul className="builds">{kinds.map(([k, b]) => (
             <li key={k}>
-              <Icon name={k} /><span><b>{b.name}{row[FIELD[k]] > 0 && ` ${row[FIELD[k]]}개`}</b><small>{WHAT[k]} <em>하루 유지비 {td(dailyUpkeep(k))}</em></small></span>
-              {row[FIELD[k]] > 0 && <AskButton className="btn mini-btn" ask={`${josa(b.name, '을', '를')} 허물면 ${td(b.cost * DEMOLISH_BACK)}를 돌려받아요.`} onYes={() => act('demolish', { cell, kind: k }, { done: `${b.name} 하나를 허물었어요.` })}>허물기</AskButton>}
-              <button className="btn mini-btn" data-tut={`build-${k}`} disabled={used >= MAX_BUILDINGS || me.nation.treasury < b.cost || ((k === 'fort' || k === 'port') && row[FIELD[k]] > 0)} onClick={() => act('build', { cell, kind: k }, { done: builtText(k) })}>{b.cost} TD에 짓기</button>
+              <Icon name={k} /><span><b>{b.name}{row[FIELD[k]] > 0 && ` ${row[FIELD[k]]}개`}</b><small>{what[k]} <em>하루 유지비 {td(dailyUpkeep(k, rules))}</em></small></span>
+              {row[FIELD[k]] > 0 && <AskButton className="btn mini-btn" ask={`${josa(b.name, '을', '를')} 허물면 ${td(buildCost(k, rules) * rules.demolishBack)}를 돌려받아요.`} onYes={() => act('demolish', { cell, kind: k }, { done: `${b.name} 하나를 허물었어요.` })}>허물기</AskButton>}
+              <button className="btn mini-btn" data-tut={`build-${k}`} disabled={used >= MAX_BUILDINGS || me.nation.treasury < buildCost(k, rules) || ((k === 'fort' || k === 'port') && row[FIELD[k]] > 0)} onClick={() => act('build', { cell, kind: k }, { done: builtText(k, rules) })}>{`${td(buildCost(k, rules))}에 짓기`}</button>
             </li>
           ))}</ul>
         )}
@@ -64,7 +66,7 @@ export function Mine({ info, row }) {
           {row.sale ? <div className="inline"><p>{td(row.sale)}에 내놓았어요.</p><button className="btn" onClick={() => act('sell', { cell, price: 0 }, { done: '판매를 거둬들였어요.' })}>거둬들이기</button></div> : (
             <>
               <div className="inline"><Num label={`다른 나라에 팔 가격 (${Math.ceil(info.price * SALE_MIN)}~${Math.floor(info.price * SALE_MAX)} TD)`} value={price} onChange={setPrice} unit="TD" /><button className="btn" disabled={!price} onClick={() => act('sell', { cell, price }, { done: `${td(price)}에 내놓았어요. 지도에 가격이 보여요.` })}>내놓기</button></div>
-              <AskButton ask={`땅값의 70%인 ${td(info.price * SELL_BACK)}를 받고 빈 땅으로 돌려놓아요. 건물도 함께 없어져요.`} onYes={() => act('sellBack', { cell }, { done: `땅을 되팔아서 ${td(info.price * SELL_BACK)}를 받았어요.` })}>바로 되팔기</AskButton>
+              <AskButton ask={`땅값의 ${percent(rules.sellBack, 0)}인 ${td(info.price * rules.sellBack)}를 받고 빈 땅으로 돌려놓아요. 건물도 함께 없어져요.`} onYes={() => act('sellBack', { cell }, { done: `땅을 되팔아서 ${td(info.price * rules.sellBack)}를 받았어요.` })}>바로 되팔기</AskButton>
             </>
           )}
           <AskButton ask="500 TD를 내고 이 칸을 수도로 삼아요. 7일 동안은 다시 옮길 수 없어요." onYes={() => act('moveCapital', { cell }, { done: '수도를 옮겼어요.' })}>수도로 삼기</AskButton>

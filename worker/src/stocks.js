@@ -1,6 +1,7 @@
 // 주식: 종가 받기, 주문 받기, 체결하기
 import { fail } from './game.js';
-import { buyCost, feeRate, latestClose, MAX_SHARE, ORDERS_PER_DAY, sellValue, splitRatio, stockOf, STOCKS, tdPrice } from '../../shared/stocks.js';
+import { buyCost, feeRate, latestClose, sellValue, splitRatio, stockOf, STOCKS, tdPrice } from '../../shared/stocks.js';
+import { ruleText } from '../../shared/rules.js';
 import { DAY, dayKey, HOUR, MINUTE } from '../../shared/time.js';
 
 const KEEP_LOG = 35 * DAY;
@@ -27,6 +28,7 @@ export function applyQuotes(g, rows, now) {
 
 // 지금 종가를 물어볼 때인지. 받아야 할 종가가 빠져 있으면 한 시간에 한 번 묻는다(공휴일에는 새 종가가 없으므로 너무 자주 묻지 않는다)
 export function pricesDue(g, now) {
+  if (g.paused(now)) return false; // 점검하는 동안에는 체결도 하지 않는다. 끝나면 빠진 종가를 다시 묻는다
   const times = new Map(g.all('SELECT id, time FROM quotes').map((q) => [q.id, q.time]));
   if (!times.size) return true;
   return now % HOUR < 20 * MINUTE && STOCKS.some((s) => !(times.get(s.id) >= latestClose(now)));
@@ -43,7 +45,7 @@ function split(g, id, ratio) {
 function fill(g, o, price, now) {
   const { name } = stockOf(o.id);
   const n = g.nation(o.uid);
-  const fee = feeRate(g.effects(o.uid, now).fee);
+  const fee = feeRate(g.effects(o.uid, now).fee, g.rules);
   const h = holdingOf(g, o.uid, o.id);
   const finish = (state, note = '') => g.run('UPDATE stock_orders SET state = ?, price = ?, done_at = ?, note = ? WHERE no = ?', state, price, now, note, o.no);
   if (o.side === 'buy') {
@@ -88,15 +90,15 @@ function order(g, uid, { id, side, qty }, now) {
   qty = steps / 100;
   const quote = quoteOf(g, id) || fail('아직 시세를 받지 못한 종목이에요. 나중에 다시 해 주세요.');
   const day = dayKey(now);
-  if (g.one('SELECT COUNT(*) AS n FROM stock_orders WHERE uid = ? AND day = ?', uid, day).n >= ORDERS_PER_DAY) fail('주문은 하루에 20번까지 할 수 있어요.');
+  if (g.one('SELECT COUNT(*) AS n FROM stock_orders WHERE uid = ? AND day = ?', uid, day).n >= g.rules.ordersPerDay) fail(`주문은 하루에 ${g.rules.ordersPerDay}번까지 할 수 있어요.`);
   const have = holdingOf(g, uid, id).qty;
   if (side === 'sell' && qty > have - waiting(g, uid, id, 'sell') + 1e-6) fail('가진 주식보다 많이 팔 수 없어요. 팔려고 내놓은 주식도 빼고 세요.');
   let hold = 0;
   if (side === 'buy') {
     const total = n.treasury + n.deposit + stockValue(g, uid) + heldMoney(g, uid);
     const after = (have + waiting(g, uid, id, 'buy') + qty) * quote.price;
-    if (after > total * MAX_SHARE + 1e-6) fail('한 종목에는 국고 총액의 30%까지만 넣을 수 있어요.');
-    hold = buyCost(quote.price, qty, feeRate(g.effects(uid, now).fee));
+    if (after > total * g.rules.maxShare + 1e-6) fail(`한 종목에는 국고 총액의 ${ruleText('maxShare', g.rules.maxShare)}까지만 넣을 수 있어요.`);
+    hold = buyCost(quote.price, qty, feeRate(g.effects(uid, now).fee, g.rules));
     g.spend(uid, hold, `${stockOf(id).name} 사기 주문`, now);
   }
   g.run("INSERT INTO stock_orders (uid, id, side, qty, at, day, state, hold) VALUES (?, ?, ?, ?, ?, ?, 'wait', ?)", uid, id, side, qty, now, day, hold);
@@ -111,8 +113,8 @@ function stock(g, uid, { id }) {
 export function stockInfo(g, uid, now) {
   const quotes = new Map(g.all('SELECT * FROM quotes').map((q) => [q.id, q]));
   return {
-    value: r2(stockValue(g, uid)), held: r2(heldMoney(g, uid)), fee: feeRate(g.effects(uid, now).fee),
-    ordersLeft: ORDERS_PER_DAY - g.one('SELECT COUNT(*) AS n FROM stock_orders WHERE uid = ? AND day = ?', uid, dayKey(now)).n,
+    value: r2(stockValue(g, uid)), held: r2(heldMoney(g, uid)), fee: feeRate(g.effects(uid, now).fee, g.rules),
+    ordersLeft: Math.max(0, g.rules.ordersPerDay - g.one('SELECT COUNT(*) AS n FROM stock_orders WHERE uid = ? AND day = ?', uid, dayKey(now)).n),
     quotes: STOCKS.filter((s) => quotes.has(s.id)).map(({ id }) => {
       const q = quotes.get(id);
       return { id, price: q.price, time: q.time, change: q.prev ? q.raw / q.prev - 1 : null };

@@ -1,11 +1,11 @@
 // 땅: 값, 사고팔기, 건물, 주인 바꾸기
 import { josa } from '../../shared/josa.js';
 import { fail, money } from './game.js';
-import { BUILDINGS, CAPITAL_PEOPLE, CELL_PEOPLE } from '../../shared/economy.js';
+import { buildCost, BUILDINGS, CAPITAL_PEOPLE, CELL_PEOPLE } from '../../shared/economy.js';
 import { CRISIS } from '../../shared/indices.js';
 import { gridDisk } from '../../shared/hex.js';
 import { cellBonus } from '../../shared/landmarks.js';
-import { connected, DEMOLISH_BACK, landPrice, MAX_BUILDINGS, SALE_MAX, SALE_MIN, SELL_BACK } from '../../shared/market.js';
+import { connected, landPrice, MAX_BUILDINGS, SALE_MAX, SALE_MIN } from '../../shared/market.js';
 import { dayKey } from '../../shared/time.js';
 import { hasTreaty } from './diplomacy.js';
 import { lending, seawayOf } from './ports.js';
@@ -122,7 +122,7 @@ function sellBack(g, uid, { cell }, now) {
   const n = g.started(uid);
   const c = ownCell(g, uid, cell);
   mustSellable(g, n, c, now);
-  g.pay(uid, priceOf(g, c.cell) * SELL_BACK, '땅 되팔기', now);
+  g.pay(uid, priceOf(g, c.cell) * g.rules.sellBack, '땅 되팔기', now);
   freeCell(g, c.cell);
   event(g, c.cell, 'trade', now);
   fitPeople(g, uid);
@@ -142,7 +142,7 @@ function build(g, uid, { cell, kind }, now) {
   const c = ownCell(g, uid, cell);
   checkBuild(g, c, kind);
   if (JSON.parse(n.ix).edu < CRISIS) fail('교육 지수가 15보다 낮아서 새 건물을 지을 수 없어요.');
-  g.spend(uid, BUILDINGS[kind].cost, `${BUILDINGS[kind].name} 짓기`, now);
+  g.spend(uid, buildCost(kind, g.rules), `${BUILDINGS[kind].name} 짓기`, now);
   g.run(`UPDATE cells SET ${COLUMN[kind]} = ${COLUMN[kind]} + 1 WHERE cell = ?`, c.cell);
   event(g, c.cell, 'build', now);
   g.bump();
@@ -154,7 +154,7 @@ function demolish(g, uid, { cell, kind }, now) {
   if (!Object.hasOwn(COLUMN, kind) || !c[COLUMN[kind]]) fail('이 칸에 없는 건물이에요.');
   if (kind === 'port' && lending(g, uid, now)) fail(LENDING);
   g.run(`UPDATE cells SET ${COLUMN[kind]} = ${COLUMN[kind]} - 1 WHERE cell = ?`, c.cell);
-  g.pay(uid, BUILDINGS[kind].cost * DEMOLISH_BACK, `${BUILDINGS[kind].name} 철거`, now);
+  g.pay(uid, buildCost(kind, g.rules) * g.rules.demolishBack, `${BUILDINGS[kind].name} 철거`, now);
   fitPeople(g, uid);
   g.bump();
 }

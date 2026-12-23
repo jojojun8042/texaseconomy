@@ -1,7 +1,7 @@
 // 중앙은행 예금과 대출, 나라끼리 대출
 import { josa } from '../../shared/josa.js';
 import { cellList, fail, integer, money } from './game.js';
-import { BANK, bankLimit, credit, loanOwed, SEIZE_AFTER } from '../../shared/market.js';
+import { bankLimit, bankRate, credit, loanOwed, SEIZE_AFTER } from '../../shared/market.js';
 import { DAY, dayStart, HOUR } from '../../shared/time.js';
 import { fitPeople, freeCell, heldCells, priceOf, transfer } from './lands.js';
 import { weekGdp } from './ranking.js';
@@ -33,7 +33,7 @@ function withdraw(g, uid, { amount }, now) {
 }
 
 const bankDebt = (g, uid) => g.one("SELECT COALESCE(SUM(amount), 0) AS n FROM loans WHERE uid = ? AND lender = '' AND state = 'on'", uid).n;
-const limitOf = (g, n) => Math.max(0, bankLimit(n.credit, weekGdp(g, n.uid)) - bankDebt(g, n.uid));
+const limitOf = (g, n) => Math.max(0, bankLimit(n.credit, weekGdp(g, n.uid), g.rules) - bankDebt(g, n.uid));
 const dueAt = (now, days) => dayStart(now) + days * DAY;
 
 function lend(g, uid, amount, rate, days, now, reason) {
@@ -48,11 +48,11 @@ function borrow(g, uid, { amount, days }, now) {
   if (n.credit === 'D') fail('신용등급이 D라서 은행에서 빌릴 수 없어요.');
   const limit = limitOf(g, n);
   if (amount > limit) fail(`지금은 ${Math.floor(limit).toLocaleString('en-US')} TD까지 빌릴 수 있어요. 한도는 최근 7일 실질 GDP로 정해져요.`);
-  lend(g, uid, amount, BANK[n.credit].rate * (1 - g.effects(uid, now).loan), days, now, '은행 대출');
+  lend(g, uid, amount, bankRate(n.credit, g.rules) * (1 - g.effects(uid, now).loan), days, now, '은행 대출');
 }
 
 // 종전 배상금이 모자랄 때: 등급과 한도에 상관없이 B등급 이자로 빌려준다
-export const emergencyLoan = (g, uid, amount, now) => lend(g, uid, amount, BANK.B.rate, REPARATION_DAYS, now, '배상금 대출');
+export const emergencyLoan = (g, uid, amount, now) => lend(g, uid, amount, bankRate('B', g.rules), REPARATION_DAYS, now, '배상금 대출');
 
 function offerLoan(g, uid, { to, amount, rate, days, cells }, now) {
   g.started(uid);

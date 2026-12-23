@@ -10,11 +10,7 @@ export const STOCKS = [
 const BY_ID = new Map(STOCKS.map((s) => [s.id, s]));
 export const stockOf = (id) => BY_ID.get(id);
 
-export const FEE = 0.003;
-export const MAX_SHARE = 0.3; // 한 종목에 넣을 수 있는 돈: 국고 총액의 30%
-export const ORDERS_PER_DAY = 20;
-
-export const feeRate = (discount) => FEE * (1 - discount);
+export const feeRate = (discount, rules) => rules.fee * (1 - discount);
 export const buyCost = (price, qty, fee) => price * qty * (1 + fee);
 export const sellValue = (price, qty, fee) => price * qty * (1 - fee);
 export const tdPrice = (won) => won / 1000; // 1 TD = 1,000원

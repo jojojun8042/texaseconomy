@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrival, buyCost, closeTime, FEE, feeRate, latestClose, nextClose, parsePrices, priceUrl, sellValue, splitRatio, STOCKS, tdPrice } from './stocks.js';
+import { arrival, buyCost, closeTime, feeRate, latestClose, nextClose, parsePrices, priceUrl, sellValue, splitRatio, STOCKS, tdPrice } from './stocks.js';
+import { RULES } from './rules.js';
 
 const kst = (s) => Date.parse(`${s}+09:00`);
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
@@ -79,9 +80,8 @@ test('주식과 ETF는 다른 주소에 묻고, 인증키는 어느 쪽 모양�
 });
 
 test('수수료는 0.3%이고 한국거래소 가까이면 깎인다', () => {
-  assert.equal(FEE, 0.003);
-  near(feeRate(0), 0.003);
-  near(feeRate(0.5), 0.0015);
+  near(feeRate(0, RULES), 0.003);
+  near(feeRate(0.5, RULES), 0.0015);
   near(buyCost(100, 2, 0.003), 200.6);
   near(sellValue(100, 2, 0.003), 199.4);
 });

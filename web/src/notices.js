@@ -25,8 +25,26 @@ export const NOTICES = [
     lines: ['공부해서 번 예산으로 나라를 키우는 경제 게임이에요.', '인구 지수 7개, 세금 4가지, 예산 9가지를 직접 정해요.', '전국 랜드마크 50곳과 실제 한국 주식 16종목이 있어요.', '텍사스 랜드에서 가지고 있던 포인트와 땅은 처음 한 번 예산으로 바꿔 드려요.'],
   },
 ];
-// 마지막으로 닫은 소식보다 새 소식이 있으면 돌려준다
-export const latestNotice = (closed) => (NOTICES[0] && NOTICES[0].id !== closed ? NOTICES[0] : null);
+// 관리자 화면에서 올린 공지 가운데 닫은 것의 번호들
+const POSTED_KEY = 'economy-notice-posted';
+const seenOf = (store) => { try { return new Set(JSON.parse(store.getItem(POSTED_KEY))); } catch { return new Set(); } };
+const koreanDay = (at) => new Date(at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' });
+
+// 아직 닫지 않은 공지들. 위에 적은 소식은 가장 새 것 하나만(앞 소식의 약속을 모두 담고 있다), 그다음에 관리자가 올린 공지(posted)를 올린 순서로
+export function unreadNotices(store, posted) {
+  const seen = seenOf(store);
+  return [
+    ...NOTICES.slice(0, 1).filter((n) => n.id !== store.getItem(NOTICE_KEY)),
+    ...posted.filter((n) => !seen.has(n.id)).map((n) => ({ ...n, date: koreanDay(n.at) })),
+  ];
+}
+
+// 닫은 공지를 적어 둔다. 더는 내려오지 않는 번호는 지운다
+export function rememberSeen(store, notice, posted) {
+  if (notice.id === NOTICES[0]?.id) return store.setItem(NOTICE_KEY, notice.id);
+  const seen = seenOf(store).add(notice.id);
+  return store.setItem(POSTED_KEY, JSON.stringify(posted.map((n) => n.id).filter((id) => seen.has(id))));
+}
 
 // 공지를 열고 맨 위로 올린다. 브라우저는 열면서 버튼이 보이는 곳까지 내려서, 긴 공지는 제목이 가려진다
 export function openAtTop(box) {

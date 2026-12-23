@@ -171,3 +171,14 @@ test('켜지는 날이 정해졌으면 잠긴 버튼 옆에 그날을 보여 준
   assert.match(html, /조약 끝내기: 1월 23일\(토\)부터 쓸 수 있어요/);
   assert.match(html.match(/<button[^>]*>조약 끝내기<\/button>/)[0], /disabled/);
 });
+
+test('규칙과 공지: 숫자, 예정, 공지, 점검이 그려지고 불리한 변경은 언제부터인지 보인다', async () => {
+  const g = world({});
+  const empty = await draw('AdminSite', 'default', { data: g.boss('adminSite'), act() {} });
+  for (const t of ['1시간 공부하면 받는 돈', '클랜 금고에서 한 번에 지원할 수 있는 돈', '지금 100 TD', '올린 공지가 없어요']) assert.ok(empty.includes(t), t);
+  g.boss('adminRules', { reason: '균형 맞추기', changes: { fee: { from: 0.003, to: 0.005 } } });
+  g.boss('adminNotice', { id: null, title: '새 소식', text: '글이에요' });
+  g.boss('adminPause', { from: null, minutes: 60, reason: '서버 점검' });
+  const html = await draw('AdminSite', 'default', { data: g.boss('adminSite'), act() {} });
+  for (const t of ['지금 0.3%, 바뀐 뒤 0.5%', '취소하기', '새 소식', '내리기', '저절로 올라간 공지', '점검 중이라', '점검 끝내기']) assert.ok(html.includes(t), t);
+});

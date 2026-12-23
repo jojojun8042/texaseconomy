@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { cellToLatLng, gridDistance } from '../../shared/hex.js';
 import { BUILDINGS, dailyUpkeep } from '../../shared/economy.js';
+import { koreanTime } from '../../shared/time.js';
 
 export const count = (n) => Math.floor(Number(n) || 0).toLocaleString('ko-KR');
 export function amount(n) {
@@ -9,7 +10,7 @@ export function amount(n) {
   return (v || 0).toLocaleString('ko-KR', { maximumFractionDigits: digits });
 }
 export const td = (n) => `${amount(n)} TD`;
-export const builtText = (kind) => `${BUILDINGS[kind].name} 하나를 지었어요. 유지비는 하루 ${td(dailyUpkeep(kind))}예요.`;
+export const builtText = (kind, rules) => `${BUILDINGS[kind].name} 하나를 지었어요. 유지비는 하루 ${td(dailyUpkeep(kind, rules))}예요.`;
 export const signed = (n) => `${n > 0 ? '+' : ''}${amount(n)}`;
 export const percent = (r, digits = 1) => `${(r * 100).toFixed(digits).replace(/\.0+$/, '')}%`;
 export function shortCount(n) {
@@ -53,6 +54,15 @@ export function cellTitle(cell, capital, mark) {
 
 // 이용이 정지된 사람에게 보여 줄 말
 export const haltText = ({ until, reason, forever }) => `이용이 정지됐어요. ${forever ? '영구 정지예요.' : `${timeText(until)}까지예요.`} 이유: ${reason}`;
+
+// 점검을 하기 전이나 하는 동안 모두에게 보여 줄 말. 점검이 없거나 끝났으면 빈 글자다
+export function pauseText(p, now) {
+  if (!p || now >= p.until) return '';
+  const [from, until] = [koreanTime(p.from), koreanTime(p.until)];
+  if (now >= p.from) return `점검 중이라 보기만 할 수 있어요. ${until}에 끝날 예정이에요. 이유: ${p.reason}`;
+  const day = (t) => t.split(' ').slice(0, 2).join(' ');
+  return `${from}부터 ${day(from) === day(until) ? until.slice(day(until).length + 1) : until}까지 점검해요. 그동안은 보기만 할 수 있어요. 이유: ${p.reason}`;
+}
 
 export const unseen = (alerts, seen) => alerts.filter((a) => a.id > seen);
 

@@ -14,7 +14,7 @@ import { weekGdp } from './ranking.js';
 
 const FOREVER = 36500 * DAY;
 const LOCKED = '이용약관에 관련 조항이 생긴 뒤에 할 수 있어요.';
-const text = (v, max, message) => { v = typeof v === 'string' ? v.trim() : ''; return v && v.length <= max ? v : fail(message); };
+export const text = (v, max, message) => { v = typeof v === 'string' ? v.trim() : ''; return v && v.length <= max ? v : fail(message); };
 export const reasonOf = (v) => text(v, 100, '이유를 100자 안으로 적어 주세요.');
 export const show = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const target = (g, id) => g.nation(String(id ?? '')) || fail('없는 나라예요. 기록을 지웠을 수 있어요.', 404);

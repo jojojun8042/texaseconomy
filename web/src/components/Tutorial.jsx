@@ -16,7 +16,7 @@ function cellBox(map, cell) {
   return { x: at.x + x, y: at.y + y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
-export default function Tutorial({ step, started, note, mapRef, onNext, onCell }) {
+export default function Tutorial({ step, started, changed, note, mapRef, onNext, onCell }) {
   const [hole, setHole] = useState(null);
   const target = useRef(null); // 지금 누를 수 있는 요소
 
@@ -71,7 +71,7 @@ export default function Tutorial({ step, started, note, mapRef, onNext, onCell }
   }); // 단계가 바뀔 때마다 새 onNext를 쓴다
 
   const low = hole && hole.top + hole.height / 2 < window.innerHeight / 2; // 누를 곳을 가리지 않게 반대쪽에 띄운다
-  const { text, button } = cardOf(step, started);
+  const { text, button } = cardOf(step, started, changed);
   const noMap = step.cell && !hole; // 지도를 그릴 수 없는 기기에서는 버튼으로 칸을 고른다
   return (
     <div className="tut">

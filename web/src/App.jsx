@@ -5,6 +5,7 @@ import { decodeLand } from '../../shared/land.js';
 import { cellBonus } from '../../shared/landmarks.js';
 import { INDEX_NAMES, INDICES } from '../../shared/indices.js';
 import { api as server } from './api.js';
+import { useSite } from './site.js';
 import { seaTargets, seawayFor } from './sea.js';
 import { auth, DEV_UID } from './firebase.js';
 import { Game } from './game.js';
@@ -13,7 +14,7 @@ import { practiceServer } from './practice.js';
 import { cellAllowed, STEPS, wantsTutorial } from './tutorial.js';
 import { mapLabels } from './relations.js';
 import { spreadHues } from './hues.js';
-import { amount, cellTitle, haltText, shortCount, unseen } from './util.js';
+import { amount, cellTitle, haltText, pauseText, shortCount, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
 import MapView, { flyTo } from './components/MapView.jsx';
 import { IndexBar, tone } from './components/Ui.jsx';
@@ -62,8 +63,8 @@ export default function App() {
     setSeen(user.uid);
     setPractice(null);
   };
-  if (practice) return <Play key="practice" land={land} api={practice.api} tutorial={{ started: practice.started, onEnd: endTutorial }} />;
-  return <Play key={user.uid} land={land} api={server} seen={seen === user.uid} onTutorial={(started) => setPractice({ api: practiceServer(land), started })} />;
+  if (practice) return <Play key="practice" land={land} api={practice.api} tutorial={{ started: practice.started, changed: practice.changed, onEnd: endTutorial }} />;
+  return <Play key={user.uid} land={land} api={server} seen={seen === user.uid} onTutorial={(started, changed) => setPractice({ api: practiceServer(land), started, changed })} />;
 }
 
 function Play({ land, api, tutorial, seen, onTutorial }) {
@@ -84,6 +85,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
   const version = useRef();
   const lastSync = useRef(0);
   const mapRef = useRef(null);
+  const site = useSite();
 
   const toast = useCallback((text, bad = false) => setMessage({ text, bad, at: Date.now() }), []);
   useEffect(() => {
@@ -179,7 +181,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
     else if (step < STEPS.length - 1) setStep(step + 1);
     else tutorial.onEnd();
   };
-  const startTutorial = () => onTutorial(!!me.nation.capital);
+  const startTutorial = () => onTutorial(!!me.nation.capital, Object.keys(me.rules || {}).length > 0);
   const unseenTutorial = !tutorial && !seen && wantsTutorial(me?.nation);
   useEffect(() => { if (unseenTutorial) startTutorial(); }, [unseenTutorial]); // eslint-disable-line
 
@@ -205,7 +207,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
 
   if (error && !me) return <main className="center"><div className="register"><p className="banner warn">{error}</p><button className="btn" onClick={() => window.location.reload()}>다시 시도하기</button></div></main>;
   if (!me || !world || unseenTutorial) return <main className="center"><p className="muted">나라 소식을 가져오는 중이에요.</p></main>;
-  if (!me.nation) return <><Register onDone={(r) => { takeMe(r); toast(`국고에 ${amount(r.nation.treasury)} TD가 들어왔어요.`); }} /><Notice /></>;
+  if (!me.nation) return <><Register me={me} onDone={(r) => { takeMe(r); toast(`국고에 ${amount(r.nation.treasury)} TD가 들어왔어요.`); }} /><Notice posted={site && site.notices} /></>;
 
   const { nation } = me;
   const started = !!nation.capital;
@@ -243,7 +245,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
             </button>
           ))}
         </nav>
-        <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={cue || pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend />{me.suspended && <p className="banner crisis halt" role="status">{haltText(me.suspended)} 보기와 게임 기록 삭제만 할 수 있어요. 이의는 이용약관에 적힌 이메일로 보내 주세요.</p>}</div>
+        <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={cue || pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend />{!me.suspended && pauseText(me.pause, now) && <p className="banner warn halt" role="status">{pauseText(me.pause, now)}</p>}{me.suspended && <p className="banner crisis halt" role="status">{haltText(me.suspended)} 보기와 게임 기록 삭제만 할 수 있어요. 이의는 이용약관에 적힌 이메일로 보내 주세요.</p>}</div>
         {!started && !panel && !tutorial && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요. 섬에서 시작하면 바닷가에 항구를 지어야 다른 땅으로 갈 수 있어요.</p>}
         {panel && (
           <aside className="panel" aria-label={menu ? menu[1] : '칸'}>
@@ -256,7 +258,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
         )}
         {pick && <div className="pickbar"><p><b>{pick.title}</b><span>{pick.chosen.length}칸 골랐어요</span></p><div className="btns"><button className="btn" onClick={() => endPick(null)}>그만두기</button><button className="btn solid" onClick={() => endPick(pick.chosen)}>다 골랐어요</button></div></div>}
         {message && !task && <p key={message.at} className={`toast ${message.bad ? 'bad-toast' : ''}`} role="status">{message.text}</p>}
-        {task ? <Tutorial key={task.id} step={task} started={tutorial.started} note={message?.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice />}
+        {task ? <Tutorial key={task.id} step={task} started={tutorial.started} changed={tutorial.changed} note={message?.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice posted={site && site.notices} />}
       </div>
     </Game.Provider>
   );

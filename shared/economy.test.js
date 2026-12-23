@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { START_INDICES } from './indices.js';
 import { BUILDINGS, dailyMoney, dailyUpkeep, facilityIncome, gdpOf, nextCpi, printMoney, softBonus, tourismIncome, cleanPolicy, DEFAULT_POLICY } from './economy.js';
+import { RULES } from './rules.js';
 
 const base = (over = {}) => ({ pop: 500, soldiers: 0, indices: { ...START_INDICES }, taxes: { income: 20, corp: 15, vat: 10, tariff: 5 }, taxBoost: 0, ...over });
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
@@ -28,10 +29,10 @@ test('행복과 치안이 세금을 바꾼다', () => {
 test('시설은 칸마다 랜드마크 배율을 받고 지수에 따라 달라진다', () => {
   const cells = [{ farms: 1, factories: 1, prod: 0, factory: 0 }, { farms: 0, factories: 2, prod: 0.2, factory: 0.3 }];
   const ix = { ...START_INDICES };
-  near(facilityIncome(cells, ix), 40 + 60 * 1.5);
-  near(facilityIncome(cells, { ...ix, health: 70, edu: 70 }), 130 * 1.05 * 1.1);
-  near(facilityIncome(cells, { ...ix, health: 29, edu: 29 }), 130 * 0.8 * 0.9);
-  near(facilityIncome([{ farms: 2, factories: 0, prod: 0, factory: 0 }], { ...ix, env: 14 }), 10);
+  near(facilityIncome(cells, ix, RULES), 40 + 60 * 1.5);
+  near(facilityIncome(cells, { ...ix, health: 70, edu: 70 }, RULES), 130 * 1.05 * 1.1);
+  near(facilityIncome(cells, { ...ix, health: 29, edu: 29 }, RULES), 130 * 0.8 * 0.9);
+  near(facilityIncome([{ farms: 2, factories: 0, prod: 0, factory: 0 }], { ...ix, env: 14 }, RULES), 10);
 });
 
 test('국방, 관광 예산은 기준액이 인구 × 0.05다', () => {
@@ -83,5 +84,5 @@ test('설정값은 정해진 범위 안에서만 받는다', () => {
 });
 
 test('건물의 하루 유지비는 짓는 값의 1%다', () => {
-  assert.deepEqual(Object.keys(BUILDINGS).map((k) => [k, dailyUpkeep(k)]), [['farm', 2], ['factory', 5], ['house', 3], ['fort', 4], ['port', 4]]);
+  assert.deepEqual(Object.keys(BUILDINGS).map((k) => [k, dailyUpkeep(k, RULES)]), [['farm', 2], ['factory', 5], ['house', 3], ['fort', 4], ['port', 4]]);
 });

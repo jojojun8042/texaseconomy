@@ -4,6 +4,7 @@ import { HOME, fails, give, join, land, newGame, step } from './helper.js';
 import { latLngToCell, gridDisk } from '../../shared/hex.js';
 import { LANDMARKS } from '../../shared/landmarks.js';
 import { dailyUpkeep } from '../../shared/economy.js';
+import { RULES } from '../../shared/rules.js';
 
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
 const base = (c) => land.basePrice(c);
@@ -91,7 +92,7 @@ test('알려 준 유지비만큼 새벽 5시 정산 때 국고에서 나간다',
     const before = g.nation('a').treasury;
     g.nextDay();
     const { money } = JSON.parse(g.nation('a').report);
-    near(money.upkeep, dailyUpkeep(kind));
+    near(money.upkeep, dailyUpkeep(kind, RULES));
     near(g.nation('a').treasury - before, money.tax + money.facility + money.tourism - money.upkeep - money.army - money.budget, 0.05);
   }
 });

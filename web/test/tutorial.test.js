@@ -106,6 +106,8 @@ test('마지막 카드는 하던 사람에게 내 나라로 돌아가자고 한�
   assert.deepEqual(cardOf(end, false), { text: '연습이 끝났어요. 이제 진짜 수도를 골라 주세요.', button: '게임 시작하기' });
   assert.deepEqual(cardOf(end, true), { text: '연습이 끝났어요. 이제 내 나라로 돌아갈게요.', button: '내 나라로 돌아가기' });
   assert.equal(cardOf(STEPS[0], true).text, STEPS[0].text);
+  assert.match(cardOf(STEPS[0], true, true).text, /실제 나라와 숫자가 조금 다를 수 있어요/, '관리자가 숫자를 바꿨으면 알려 준다');
+  assert.equal(cardOf(end, true, true).text, cardOf(end, true).text);
 });
 
 // 화면 요소 흉내: names는 자기와 부모에 붙은 이름표

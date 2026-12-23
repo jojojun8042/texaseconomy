@@ -22,3 +22,10 @@ export function weekKey(key) {
 }
 
 export const monthKey = (key) => key.slice(0, 7);
+
+// 사람이 읽는 한국 시각: '12월 22일 오후 1시 5분'
+export function koreanTime(ms) {
+  const d = new Date(ms + KST);
+  const [h, m] = [d.getUTCHours(), d.getUTCMinutes()];
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`;
+}

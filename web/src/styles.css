@@ -204,3 +204,4 @@ summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; al
   .admin main { padding: 12px 16px 48px; } .admin-top { padding-left: 16px; padding-right: 16px; } .admin-top h1 { font-size: 1.0625rem; } .admin-top nav { gap: 14px; font-size: .875rem; }
   .admin-sum { grid-template-columns: 1fr 1fr; } .admin-land { grid-template-columns: minmax(0, 1fr); } .admin-map { height: 46vh; } .admin-grid { grid-template-columns: 1fr 1fr; } .admin-filter .num { flex: 1 1 140px; }
 }
+.rule-group { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; } .rule-group h3 { font-size: 1rem; font-weight: 700; margin: 0; } .rule-group small { display: block; margin-top: 4px; } .list small.line { display: block; }

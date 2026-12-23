@@ -11,6 +11,8 @@ const NAMES_FROM = Date.parse('2026-12-30T00:00:00+09:00');
 // 조약과 전쟁 등의 조정(약관 제15조)과, 관련된 나라까지 기록하는 것도 같은 방법으로 센다 (공지일 2026년 12월 23일)
 const DEALS_FROM = Date.parse('2027-01-23T00:00:00+09:00');
 const OTHERS_FROM = Date.parse('2026-12-31T00:00:00+09:00');
+// 이때부터 타이머로 확인된 공부만 돈으로 친다. 저장소 Variables에 VERIFY_FROM을 적으면 그 시각이 앞선다
+const VERIFY_FROM = Date.parse('2026-12-30T05:00:00+09:00');
 
 export class World extends DurableObject {
   constructor(ctx, env) {
@@ -21,7 +23,7 @@ export class World extends DurableObject {
       exec: (statements) => store.sql.exec(statements),
       atomic: (fn) => store.transactionSync(fn),
       land: decodeLand(landFile),
-      verifyFrom: env.VERIFY_FROM ? Date.parse(env.VERIFY_FROM) : Infinity,
+      verifyFrom: Date.parse(env.VERIFY_FROM) || VERIFY_FROM, // 비어 있거나 잘못 적었으면 위의 시각을 쓴다
       limitsFrom: LIMITS_FROM, namesFrom: NAMES_FROM, dealsFrom: DEALS_FROM, othersFrom: OTHERS_FROM,
     }, Date.now());
   }
@@ -48,4 +50,6 @@ export class World extends DurableObject {
   }
 
   prices() { return priceStatus(this.game); }
+
+  site() { return this.game.site(Date.now()); }
 }

@@ -1,9 +1,9 @@
 // 주식: 실제 한국 16종목. 주문은 바로 체결되지 않고, 다음에 정해지는 종가로 체결된다
 import { useEffect, useState } from 'react';
-import { useGame } from '../game.js';
+import { useGame, useRules } from '../game.js';
 import { api } from '../api.js';
 import { amount, dateText, percent, signed, td, timeText } from '../util.js';
-import { arrival, buyCost, MAX_SHARE, nextClose, sellValue, stockOf, STOCKS } from '../../../shared/stocks.js';
+import { arrival, buyCost, nextClose, sellValue, stockOf, STOCKS } from '../../../shared/stocks.js';
 import { Chart, Empty, Num, Rows, Section, Tabs } from './Ui.jsx';
 import Icon from './Icon.jsx';
 
@@ -11,6 +11,7 @@ const Change = ({ v }) => (v === null || v === undefined ? null : <span classNam
 
 function Trade({ id, back }) {
   const { me, now, act } = useGame();
+  const { maxShare } = useRules();
   const s = me.stocks;
   const stock = stockOf(id);
   const q = s.quotes.find((x) => x.id === id);
@@ -22,7 +23,7 @@ function Trade({ id, back }) {
   if (!q) return null;
   const total = me.nation.treasury + me.nation.deposit + s.value + s.held;
   const waiting = (which) => s.orders.filter((o) => o.id === id && o.state === 'wait' && o.side === which).reduce((n, o) => n + o.qty, 0);
-  const room = Math.max(0, Math.floor(((total * MAX_SHARE) / q.price - (h?.qty || 0) - waiting('buy')) * 100 + 1e-6) / 100);
+  const room = Math.max(0, Math.floor(((total * maxShare) / q.price - (h?.qty || 0) - waiting('buy')) * 100 + 1e-6) / 100);
   const max = side === 'buy' ? Math.min(room, Math.floor((me.nation.treasury / buyCost(q.price, 1, s.fee)) * 100) / 100) : Math.floor(((h?.qty || 0) - waiting('sell')) * 100 + 1e-6) / 100;
   const close = nextClose(now);
   const send = () => act('order', { id, side, qty }, { done: `주문을 넣었어요. ${dateText(close)} 종가로 체결돼요.` });
@@ -41,7 +42,7 @@ function Trade({ id, back }) {
         <Rows list={[[side === 'buy' ? '예상 금액' : '예상 받을 돈', td(side === 'buy' ? buyCost(q.price, qty || 0, s.fee) : sellValue(q.price, qty || 0, s.fee)), 'strong'], ['수수료', percent(s.fee, 2)], ['오늘 남은 주문', `${s.ordersLeft}번`]]} />
         <button className="btn solid" disabled={!qty || qty > max + 1e-9 || !s.ordersLeft} onClick={send}>{side === 'buy' ? '사기 주문' : '팔기 주문'}</button>
         <p className="muted small">지금 주문하면 {dateText(close)} 종가로 체결하고, 결과는 {timeText(arrival(close))}부터 나와요. 공휴일이 끼면 그만큼 늦어져요.</p>
-        <p className="muted small">{side === 'buy' ? '예상 금액은 주문할 때 맡아 두고, 체결한 뒤에 남으면 돌려주고 모자라면 국고에서 더 내요. ' : ''}주문은 취소할 수 없어요. 한 종목에는 국고 총액의 30%까지 넣을 수 있어요.</p>
+        <p className="muted small">{side === 'buy' ? '예상 금액은 주문할 때 맡아 두고, 체결한 뒤에 남으면 돌려주고 모자라면 국고에서 더 내요. ' : ''}주문은 취소할 수 없어요. 한 종목에는 국고 총액의 {percent(maxShare, 0)}까지 넣을 수 있어요.</p>
       </Section>
     </>
   );
