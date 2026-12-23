@@ -97,6 +97,20 @@ test('공부 끝 알림이 오지 않았어도 다음 날 공부는 인정한다
   near(g.do('a', 'sync', { logs: [log('next', T0 + 25 * HOUR, T0 + 27 * HOUR)] }).synced.td, 200);
 });
 
+test('공부 끝 알림이 오지 않은 채 6시간 안에 다시 시작해도 새 공부를 모두 인정한다', () => {
+  const g = newGame({ verifyFrom: T0 });
+  join(g, 'a', HOME);
+  g.now = T0 + HOUR;
+  g.do('a', 'study', { on: true }); // 1시간 공부했지만 끝 알림이 오지 않았다
+  g.now = T0 + 5 * HOUR;
+  g.do('a', 'study', { on: true });
+  g.now = T0 + 8 * HOUR;
+  g.do('a', 'study', { on: false });
+  const r = g.do('a', 'sync', { logs: [log('first', T0 + HOUR, T0 + 2 * HOUR), log('again', T0 + 5 * HOUR, T0 + 8 * HOUR)] });
+  near(r.synced.td, 400);
+  near(r.synced.missedMs, 0);
+});
+
 test('끝 알림이 없으면 시작한 뒤 6시간까지만 공부한 것으로 본다', () => {
   const g = newGame({ verifyFrom: T0 });
   join(g, 'a', HOME);

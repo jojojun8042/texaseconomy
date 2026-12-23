@@ -11,10 +11,11 @@ export function changeText(n) {
   return `${v > 0 ? '+' : ''}${text(v)}`;
 }
 
-// 공부 기록을 가져온 뒤의 안내. quiet(저절로 가져왔을 때)이면 1 TD 이상 들어왔을 때만 알리고, 알릴 게 없으면 빈 글자다
+// 공부 기록을 가져온 뒤의 안내. quiet(저절로 가져왔을 때)이면 1 TD 이상 들어왔거나 빠진 공부가 있을 때만 알리고, 알릴 게 없으면 빈 글자다
 export function syncText({ td, missedMs }, quiet) {
-  if (whole(td) > 0) return `공부한 만큼 ${text(whole(td))} TD가 들어왔어요.`;
-  if (quiet) return '';
-  if (td > 0) return '1 TD보다 적은 돈이 들어왔어요. 국고에는 그대로 쌓여요.';
-  return missedMs > 0 ? '타이머로 확인되지 않은 공부 시간은 빼고 가져왔어요.' : '새로 들어온 공부 기록이 없어요.';
+  const minutes = Math.floor(missedMs / 60000);
+  const got = whole(td) > 0 ? `공부한 만큼 ${text(whole(td))} TD가 들어왔어요.` : '';
+  const missed = minutes > 0 ? `타이머로 확인되지 않은 공부 ${minutes}분은 돈이 되지 않았어요. 플래너 설정에서 공부 시각을 텍사스 이코노미에 보내는 데 동의했는지 확인해 주세요.` : '';
+  if (got || missed || quiet) return [got, missed].filter(Boolean).join(' ');
+  return td > 0 ? '1 TD보다 적은 돈이 들어왔어요. 국고에는 그대로 쌓여요.' : '새로 들어온 공부 기록이 없어요.';
 }

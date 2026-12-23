@@ -29,8 +29,22 @@ test('1 TD보다 적게 들어오면 직접 눌렀을 때만 알려준다', () =
   assert.equal(syncText({ td: 0.83, missedMs: 0 }, false), '1 TD보다 적은 돈이 들어왔어요. 국고에는 그대로 쌓여요.');
 });
 
-test('들어온 돈이 없으면 직접 눌렀을 때만 이유를 알려준다', () => {
-  assert.equal(syncText({ td: 0, missedMs: 60000 }, true), '');
-  assert.equal(syncText({ td: 0, missedMs: 60000 }, false), '타이머로 확인되지 않은 공부 시간은 빼고 가져왔어요.');
+test('새로 들어온 공부가 없으면 직접 눌렀을 때만 알려준다', () => {
+  assert.equal(syncText({ td: 0, missedMs: 0 }, true), '');
   assert.equal(syncText({ td: 0, missedMs: 0 }, false), '새로 들어온 공부 기록이 없어요.');
+});
+
+const HOW = '플래너 설정에서 공부 시각을 텍사스 이코노미에 보내는 데 동의했는지 확인해 주세요.';
+
+test('확인되지 않아 빠진 공부가 있으면 저절로 가져왔을 때도 얼마나 빠졌는지와 동의하는 곳을 알려준다', () => {
+  assert.equal(syncText({ td: 0, missedMs: 80 * 60000 }, true), `타이머로 확인되지 않은 공부 80분은 돈이 되지 않았어요. ${HOW}`);
+  assert.equal(syncText({ td: 0, missedMs: 80 * 60000 }, false), `타이머로 확인되지 않은 공부 80분은 돈이 되지 않았어요. ${HOW}`);
+});
+
+test('돈이 들어왔어도 빠진 공부가 있으면 함께 알려준다', () => {
+  assert.equal(syncText({ td: 100, missedMs: 30 * 60000 }, true), `공부한 만큼 100 TD가 들어왔어요. 타이머로 확인되지 않은 공부 30분은 돈이 되지 않았어요. ${HOW}`);
+});
+
+test('1분도 안 되게 빠진 것은 알리지 않는다', () => {
+  assert.equal(syncText({ td: 100, missedMs: 59999 }, true), '공부한 만큼 100 TD가 들어왔어요.');
 });

@@ -122,11 +122,9 @@ function soldiers(g, uid, { n }) {
 function study(g, uid, { on }, now) {
   if (!g.nation(uid)) return { ok: true };
   const open = g.one('SELECT rowid AS id, s FROM study WHERE uid = ? AND e IS NULL', uid);
-  // 끝 알림이 오지 않았으면 시작한 뒤 6시간에 끝난 것으로 보고, 새로 시작한 공부는 따로 적는다
-  const limit = open && open.s + STUDY_STREAK_LIMIT;
-  const expired = open && now > limit;
-  if (open && (on !== true || expired)) g.run('UPDATE study SET e = ? WHERE rowid = ?', Math.min(now, limit), open.id);
-  if (on === true && (!open || expired)) g.run('INSERT INTO study (uid, s) VALUES (?, ?)', uid, now);
+  // 새 알림이 오면 적던 공부를 닫고, 시작 알림이면 새로 적는다. 끝 알림이 빠졌어도 시작한 뒤 6시간까지만 공부한 것으로 본다
+  if (open) g.run('UPDATE study SET e = ? WHERE rowid = ?', Math.min(now, open.s + STUDY_STREAK_LIMIT), open.id);
+  if (on === true) g.run('INSERT INTO study (uid, s) VALUES (?, ?)', uid, now);
   g.run('DELETE FROM study WHERE uid = ? AND s < ?', uid, now - 40 * DAY);
   touch(g, uid, now);
   return { ok: true };

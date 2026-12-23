@@ -85,7 +85,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
   const toast = useCallback((text, bad = false) => setMessage({ text, bad, at: Date.now() }), []);
   useEffect(() => {
     if (!message) return undefined;
-    const t = setTimeout(() => setMessage(null), message.bad ? 6000 : 4000);
+    const t = setTimeout(() => setMessage(null), Math.max(message.bad ? 6000 : 4000, message.text.length * 100)); // 긴 안내는 더 오래 보여 준다
     return () => clearTimeout(t);
   }, [message]);
 
