@@ -1,9 +1,8 @@
 // 은행: 예금, 중앙은행 대출, 나라끼리 대출
 import { useState } from 'react';
-import { useGame } from '../game.js';
+import { useGame, useRules } from '../game.js';
 import { amount, percent, td, timeText } from '../util.js';
-import { DEPOSIT_CAP, DEPOSIT_RATE } from '../../../shared/economy.js';
-import { BANK, SEIZE_AFTER } from '../../../shared/market.js';
+import { bankRate, bankTimes, SEIZE_AFTER } from '../../../shared/market.js';
 import { nationEffects } from '../../../shared/landmarks.js';
 import { AskButton, Empty, Num, Rows, Section } from './Ui.jsx';
 
@@ -19,13 +18,13 @@ export default function Bank() {
   const { nation, loans } = me;
   const [money, setMoney] = useState(null);
   const [loan, setLoan] = useState({ amount: null, days: 7 });
-  const grade = BANK[nation.credit];
-  const rate = grade.rate * (1 - nationEffects(me.cells.filter((c) => !c.occupier).map((c) => c.cell)).loan);
+  const rules = useRules();
+  const rate = bankRate(nation.credit, rules) * (1 - nationEffects(me.cells.filter((c) => !c.occupier).map((c) => c.cell)).loan);
   const back = loan.amount && loan.days ? loan.amount * (1 + rate * loan.days) : 0;
   return (
     <>
       <Section title="예금" side={<b>{td(nation.deposit)}</b>}>
-        <p className="muted small">매일 새벽 5시에 이자 {percent(DEPOSIT_RATE)}가 붙어요. 이자는 {amount(DEPOSIT_CAP)} TD까지만 받아요. 예금한 돈은 전쟁에 져도 뺏기지 않아요.</p>
+        <p className="muted small">매일 새벽 5시에 이자 {percent(rules.depositRate)}가 붙어요. 이자는 {amount(rules.depositCap)} TD까지만 받아요. 예금한 돈은 전쟁에 져도 뺏기지 않아요.</p>
         <Num label="금액" value={money} onChange={setMoney} step={0.01} unit="TD" />
         <div className="btns">
           <button className="btn" disabled={!money || money > nation.treasury} onClick={() => act('deposit', { amount: money }, { done: `${td(money)}를 예금했어요.` }).then(() => setMoney(null))}>예금하기</button>
@@ -40,7 +39,7 @@ export default function Bank() {
             <AskButton disabled={!back || loan.amount > loans.limit} ask={`${loan.days}일째 새벽 5시에 이자까지 ${td(back)}를 국고에서 갚아요. 못 갚으면 이자가 두 배가 되고 신용등급이 떨어져요.`} onYes={() => act('borrow', loan, { done: `${td(loan.amount)}를 빌렸어요.` })}>빌리기</AskButton>
           </>
         )}
-        {loans.limit === 0 && nation.credit !== 'D' && <p className="muted">한도는 최근 7일 실질 GDP의 {grade.times}배예요. 하루 정산을 받으면 한도가 생겨요.</p>}
+        {loans.limit === 0 && nation.credit !== 'D' && <p className="muted">한도는 최근 7일 실질 GDP의 {bankTimes(nation.credit, rules)}배예요. 하루 정산을 받으면 한도가 생겨요.</p>}
         <p className="muted small">연체가 {SEIZE_AFTER}일이 되면 은행이 빚만큼 땅을 가져가요.</p>
         {loans.bank.length > 0 && <ul className="list">{loans.bank.map((l) => <Loan key={l.id} l={l} who="중앙은행" />)}</ul>}
       </Section>

@@ -1,13 +1,13 @@
 // 매일 새벽 5시 정산. 끝난 날의 돈과 지수를 계산하고, 전쟁, 대출, 순위, 땅값까지 차례로 처리한다.
-import { BUILDINGS, dailyMoney, DEPOSIT_CAP, DEPOSIT_RATE, facilityIncome, gdpOf, nextCpi, softBonus, tourismIncome, UPKEEP } from '../../shared/economy.js';
+import { dailyMoney, dailyUpkeep, facilityIncome, gdpOf, nextCpi, softBonus, tourismIncome } from '../../shared/economy.js';
 import { CRISIS, INDEX_NAMES, INDICES, nextIndices, popChange, WARN } from '../../shared/indices.js';
 import { gridDisk } from '../../shared/hex.js';
 import { cellBonus, nationEffects } from '../../shared/landmarks.js';
 import { BUILD_REACH, dailyPriceFactor, TRADE_REACH } from '../../shared/market.js';
 import { addDays, DAY, dayKey, HOUR } from '../../shared/time.js';
-import { SOLDIER_UPKEEP } from '../../shared/war.js';
+import { RULES } from '../../shared/rules.js';
 import { studyTD } from '../../shared/study.js';
-import { capacity, freeCell, heldCells, priceOf } from './lands.js';
+import { capacity, COLUMN, freeCell, heldCells, priceOf } from './lands.js';
 import { settleLoans } from './bank.js';
 import { settleVassals } from './diplomacy.js';
 import { settleWars, warZone } from './wars.js';
@@ -26,6 +26,9 @@ export function effectsOf(g, uid, now, cells = heldCells(g, uid), zone = warZone
   });
 }
 
+// 오늘 공부로 받은 돈. study_td 칸이 생기기 전에 들어온 공부는 비어 있어서 처음 숫자로 센다
+export const studyPaid = (n) => n.study_td ?? studyTD(n.study_ms, RULES);
+
 // 하루치 계산. 아무것도 저장하지 않아서, 화면에 보여 줄 "다음 정산 예상"에도 그대로 쓴다
 function plan(g, n, now, zone, luck) {
   const cells = heldCells(g, n.uid);
@@ -37,18 +40,17 @@ function plan(g, n, now, zone, luck) {
 
   const income = dailyMoney({ ...people, indices: ix, taxes, taxBoost: eff.tax });
   const works = cells.filter((c) => c.farms + c.factories).map((c) => ({ ...c, ...cellBonus(c.cell) }));
-  let facility = facilityIncome(works, ix);
+  let facility = facilityIncome(works, ix, g.rules);
   let riot = null;
   if (luck && ix.happy < CRISIS && works.length) {
     // 폭동: 시설 하나가 하루 멈춘다
     riot = works[Math.floor(luck() * works.length)];
     const stopped = riot.factories ? { ...riot, factories: 1, farms: 0 } : { ...riot, farms: 1, factories: 0 };
-    facility -= facilityIncome([stopped], ix);
+    facility -= facilityIncome([stopped], ix, g.rules);
   }
   const sum = (k) => cells.reduce((s, c) => s + c[k], 0);
-  const worth = sum('farms') * BUILDINGS.farm.cost + sum('factories') * BUILDINGS.factory.cost + sum('houses') * BUILDINGS.house.cost + sum('forts') * BUILDINGS.fort.cost + sum('ports') * BUILDINGS.port.cost;
-  const upkeep = worth * UPKEEP;
-  const army = n.soldiers * SOLDIER_UPKEEP;
+  const upkeep = Object.entries(COLUMN).reduce((s, [kind, column]) => s + sum(column) * dailyUpkeep(kind, g.rules), 0);
+  const army = n.soldiers * g.rules.soldierUpkeep;
 
   // 관광 수입은 관광 예산을 실제로 낸 만큼 늘어난다. 먼저 예산 없이 계산해서 낼 수 있는 비율을 정한다
   const tour = (budget) => tourismIncome({ base: eff.tour, budget, pop: n.pop, airport: eff.airport, safety: ix.safety });
@@ -64,8 +66,8 @@ function plan(g, n, now, zone, luck) {
   });
   const growth = popChange(ix);
   const pop = Math.min(capacity(g, n.uid), n.pop * (1 + growth));
-  const interest = Math.min(n.deposit, DEPOSIT_CAP) * DEPOSIT_RATE;
-  const parts = { study: studyTD(n.study_ms), production: income.production, facility, tourism, invest: n.invest + interest };
+  const interest = Math.min(n.deposit, g.rules.depositCap) * g.rules.depositRate;
+  const parts = { study: studyPaid(n), production: income.production, facility, tourism, invest: n.invest + interest };
   return {
     ...next, pop, growth: n.pop > 0 ? pop / n.pop - 1 : 0, interest, share, riot, parts,
     defense: softBonus(paid.defense, n.pop, 0.3), cpi: nextCpi(n.cpi, { rate, vat: taxes.vat }), gdp: gdpOf({ ...parts, cpi: n.cpi }),
@@ -99,7 +101,7 @@ function warnings(g, n, before, after, now) {
 function settleNation(g, n, T, day, zone) {
   const p = plan(g, n, T, zone, g.rand);
   const before = JSON.parse(n.ix);
-  g.run('UPDATE nations SET pop = ?, pop_growth = ?, cpi = ?, ix = ?, defense = ?, deposit = deposit + ?, study_ms = 0, invest = 0, soldiers = MIN(soldiers, ?), report = ? WHERE uid = ?',
+  g.run('UPDATE nations SET pop = ?, pop_growth = ?, cpi = ?, ix = ?, defense = ?, deposit = deposit + ?, study_ms = 0, study_td = 0, invest = 0, soldiers = MIN(soldiers, ?), report = ? WHERE uid = ?',
     p.pop, p.growth, p.cpi, JSON.stringify(p.indices), p.defense, p.interest, Math.floor(p.pop), JSON.stringify({ day, ...summary(p) }), n.uid);
   g.pay(n.uid, p.treasury - n.treasury, '하루 정산', T);
   g.run('INSERT INTO gdp (uid, day, real, parts) VALUES (?, ?, ?, ?)', n.uid, day, p.gdp.real, JSON.stringify(roundAll({ ...p.parts, nominal: p.gdp.nominal, cpi: n.cpi })));

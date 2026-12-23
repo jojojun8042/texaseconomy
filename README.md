@@ -45,6 +45,11 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 - 회수와 이용 정지, 기록에 나라를 남기는 것은 공지한 기간이 지나야 켜져요. 켜지는 날은 `worker/src/world.js`의 `LIMITS_FROM`, `NAMES_FROM`이고, 약관과 방침에 적은 날과 같은지 `worker/test/rules-dates.test.js`가 봐요.
 - "관계와 거래"에서는 조약, 전쟁, 속국, 항구, 클랜, 대출, 주식 주문을 보고 고쳐요. 규칙은 `worker/src/adminDeals.js`의 `DEALS`에 있어요. 누군가 손해 볼 수 있는 일(`hurts`)은 `Game`에 `dealsFrom`으로 넣은 날부터 켜져요. 그날은 `world.js`의 `DEALS_FROM`이고 이용약관 제15조에 적은 날과 같아요. 관련된 다른 나라까지 기록하는 날은 `OTHERS_FROM`이에요.
 - 정지 중에 게임 기록을 지우면 `barred` 표에 회원 식별값과 끝나는 때만 남고, 끝나면 저절로 지워져요. 영구 정지는 지운 날부터 1년이에요.
+- "규칙과 공지"에서는 규칙 숫자를 바꾸고, 공지를 올리고, 점검할 때 게임을 멈춰요. 서버 코드는 `worker/src/adminSite.js`예요.
+  - 바꿀 수 있는 숫자와 범위는 `shared/rules.js`에 있어요. 새벽 5시에 바뀌고, 나라에 불리해질 수 있는 변경은 7일 먼저 알려요. 계산할 때는 `g.rules`, 화면에서는 `useRules()`로 지금 숫자를 읽어요.
+  - 약관 공지는 `web/src/notices.js`에 적고, 관리자가 올린 공지는 `notices` 표에 남아요. 로그인하지 않은 사람은 `GET /api/notices`로 받아요.
+  - 점검하는 동안에는 보기, 기록 삭제, 플래너의 공부 시각만 받아요. 정산과 체결은 끝난 뒤에 해요.
+
 - 내 컴퓨터에서는 `npx wrangler dev --var DEV_AUTH:1 --var ADMIN_EMAILS:boss@dev.test`로 켜고 `http://localhost:5173/admin?dev=boss:boss@dev.test`를 열어요.
 
 ## 공지 올리기

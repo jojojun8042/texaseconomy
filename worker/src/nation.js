@@ -1,13 +1,14 @@
 // 나라 만들기, 공부 기록 받기, 정책, 내 정보
 import { fail, integer, money } from './game.js';
-import { cleanPolicy, DEFAULT_POLICY, printMoney, START_MONEY, START_POP } from '../../shared/economy.js';
+import { cleanPolicy, DEFAULT_POLICY, printMoney, START_POP } from '../../shared/economy.js';
 import { INDICES, START_INDICES } from '../../shared/indices.js';
 import { legacyTD } from '../../shared/legacy.js';
 import { STUDY_STREAK_LIMIT, acceptStudy, logIntervals, studyTD, verifiedParts } from '../../shared/study.js';
+import { changedRules, rulesAt } from '../../shared/rules.js';
 import { DAY, dayKey, dayStart, HOUR } from '../../shared/time.js';
 import { MAX_CONSCRIPT } from '../../shared/war.js';
 import { capacity, freeCell, ownCell } from './lands.js';
-import { forecast } from './settle.js';
+import { forecast, studyPaid } from './settle.js';
 import { loansOf } from './bank.js';
 import { treatiesOf, vassalInfo } from './diplomacy.js';
 import { allyWars, endWar, warsOf } from './wars.js';
@@ -17,7 +18,6 @@ import { weekGdp } from './ranking.js';
 import { portInfo } from './ports.js';
 import { forgetNation, keepBar, resumeBar, suspension } from './admin.js';
 
-const PROTECT = 7 * DAY;
 export const RESTING = 7 * DAY;
 export const DORMANT = 30 * DAY;
 const MOVE_CAPITAL = 500;
@@ -41,7 +41,7 @@ function register(g, uid, { nick, legacy }, now) {
   g.run('INSERT INTO nations (uid, nick, hue, joined_at, ix, policy, last_sync, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     uid, nick, hueOf(count), now, JSON.stringify(START_INDICES), JSON.stringify(DEFAULT_POLICY), now, now);
   resumeBar(g, uid, now);
-  g.pay(uid, START_MONEY, '시작 예산', now);
+  g.pay(uid, g.rules.startMoney, '시작 예산', now);
   const bonus = legacyTD(legacy);
   if (bonus > 0 && !g.one('SELECT uid FROM legacy WHERE uid = ?', uid)) {
     g.run('INSERT INTO legacy (uid) VALUES (?)', uid);
@@ -63,7 +63,7 @@ function capital(g, uid, { cell }, now) {
   if (!g.land.has(cell)) fail('지도 안의 육지 칸을 골라 주세요.');
   if (g.one('SELECT cell FROM cells WHERE cell = ?', cell)) fail('이미 주인이 있는 칸이에요. 빈 칸을 골라 주세요.');
   g.run('INSERT INTO cells (cell, owner) VALUES (?, ?)', cell, uid);
-  g.run('UPDATE nations SET capital = ?, pop = ?, protected_until = ? WHERE uid = ?', cell, n.restart ? RESTART.pop : START_POP, now + PROTECT, uid);
+  g.run('UPDATE nations SET capital = ?, pop = ?, protected_until = ? WHERE uid = ?', cell, n.restart ? RESTART.pop : START_POP, now + g.rules.protectDays * DAY, uid);
   if (n.restart) {
     g.pay(uid, RESTART.money - n.treasury, '다시 시작', now);
     g.run('UPDATE nations SET restart = 0, soldiers = 0, ix = ? WHERE uid = ?', JSON.stringify(START_INDICES), uid);
@@ -153,12 +153,16 @@ function sync(g, uid, { logs }, now) {
     fresh.push(...ok);
   }
   const from = fresh.length ? dayStart(Math.min(...fresh.map((x) => x[0]))) : now;
-  const accepted = acceptStudy(g.all('SELECT s, e FROM accepted WHERE uid = ? AND e > ?', uid, from).map((r) => [r.s, r.e]), fresh);
+  // 공부한 날의 숫자로 센다. 숫자가 바뀐 뒤에 가져와도 그 전에 공부한 시간은 옛 숫자다
+  const changes = g.changes();
+  const rulesOn = (at) => rulesAt(changes, at);
+  const accepted = acceptStudy(g.all('SELECT s, e FROM accepted WHERE uid = ? AND e > ?', uid, from).map((r) => [r.s, r.e]), fresh, rulesOn);
   for (const [s, e] of accepted) g.run('INSERT INTO accepted (uid, s, e) VALUES (?, ?, ?)', uid, s, e);
   const ms = length(accepted);
-  const td = Math.round(studyTD(ms) * 100) / 100;
+  const pay = accepted.reduce((sum, [s, e]) => sum + studyTD(e - s, rulesOn(s)), 0);
+  const td = Math.round(pay * 100) / 100;
   if (td > 0) g.pay(uid, td, `공부 ${Math.round(ms / 60000)}분`, now);
-  g.run('UPDATE nations SET study_ms = study_ms + ?, last_sync = ? WHERE uid = ?', ms, now, uid);
+  g.run('UPDATE nations SET study_ms = study_ms + ?, study_td = ?, last_sync = ? WHERE uid = ?', ms, studyPaid(n) + pay, now, uid);
   g.run('DELETE FROM seen WHERE uid = ? AND end_at < ?', uid, now - 40 * DAY);
   g.run('DELETE FROM accepted WHERE uid = ? AND e < ?', uid, now - 40 * DAY);
   touch(g, uid, now);
@@ -179,9 +183,10 @@ function touch(g, uid, now) {
 const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 
 function me(g, uid, _, now) {
-  if (!g.nation(uid)) return { now, nation: null };
+  const site = { rules: changedRules(g.rules), pause: g.pause(now) };
+  if (!g.nation(uid)) return { now, nation: null, ...site };
   touch(g, uid, now);
-  return nationInfo(g, uid, now);
+  return { ...nationInfo(g, uid, now), ...site };
 }
 
 // 한 나라의 모든 것. 관리자 화면도 같이 쓴다

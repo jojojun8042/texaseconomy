@@ -4,7 +4,8 @@ import { cellList, fail, integer } from './game.js';
 import { gridDisk } from '../../shared/hex.js';
 import { borderCells, WAR_REACH } from '../../shared/market.js';
 import { DAY, dayKey, dayStart, HOUR } from '../../shared/time.js';
-import { battle, DECLARE_HAPPY, DECLARE_MONEY, MAX_WARS, pickTargets, supply, SUPPLY_COST, WAR_DAYS } from '../../shared/war.js';
+import { battle, DECLARE_HAPPY, MAX_WARS, pickTargets, supply, WAR_DAYS } from '../../shared/war.js';
+import { ruleText } from '../../shared/rules.js';
 import { fitPeople, heldCells, priceOf, transfer } from './lands.js';
 import { emergencyLoan, grade } from './bank.js';
 import { hasTreaty, lordOf, makeVassal, sign } from './diplomacy.js';
@@ -48,7 +49,7 @@ function declare(g, uid, { to }, now) {
   const lord = lordOf(g, b.uid, now);
   if (lord && lord.lord === uid) fail('내 속국에는 선전포고할 수 없어요.');
   if (!frontier(g, uid, new Set(landOf(g, uid)), new Set(landOf(g, b.uid)), now).length) fail('내 칸과 붙은 나라나, 내 항구에서 배로 갈 수 있는 나라에만 선전포고할 수 있어요.');
-  if (n.treasury < DECLARE_MONEY) fail('국고에 500 TD 이상 있어야 선전포고할 수 있어요.');
+  if (n.treasury < g.rules.declareMoney) fail(`국고에 ${ruleText('declareMoney', g.rules.declareMoney)} 이상 있어야 선전포고할 수 있어요.`);
   if (openWars(g, uid).length >= MAX_WARS) fail('전쟁은 한 번에 2개까지만 할 수 있어요.');
   if (openWars(g, b.uid).length >= MAX_WARS) fail('상대 나라가 이미 전쟁을 2개 하고 있어요.');
   const nap = hasTreaty(g, 'nap', uid, b.uid, now);
@@ -113,7 +114,7 @@ function muster(g, w, uid, T) {
   const n = g.nation(uid);
   const plan = g.one('SELECT * FROM war_plans WHERE war = ? AND uid = ?', w.id, uid);
   const free = Math.max(0, n.soldiers - busyElsewhere(g, uid, w.id));
-  let { attack, defend, budget } = plan || { attack: 0, defend: free, budget: free * SUPPLY_COST };
+  let { attack, defend, budget } = plan || { attack: 0, defend: free, budget: free * g.rules.supplyCost };
   if (attack + defend > free) { // 군인이 줄었으면 같은 비율로 줄인다
     const k = free / (attack + defend);
     attack = Math.floor(attack * k);
@@ -123,11 +124,11 @@ function muster(g, w, uid, T) {
   budget = Math.min(budget, n.treasury);
   g.pay(uid, -budget, '전쟁 예산', T);
   const help = g.all('SELECT * FROM war_help WHERE war = ? AND side = ?', w.id, uid).map((h) => {
-    const cost = Math.min(g.nation(h.uid).treasury, h.n * SUPPLY_COST);
+    const cost = Math.min(g.nation(h.uid).treasury, h.n * g.rules.supplyCost);
     g.pay(h.uid, -cost, '지원군 보급비', T);
-    return { from: h.uid, n: h.n, supply: Math.min(1, supply(cost, h.n)) };
+    return { from: h.uid, n: h.n, supply: Math.min(1, supply(cost, h.n, g.rules)) };
   });
-  return { uid, attack, defend, supply: supply(budget, attack + defend), bonus: n.defense, guard: g.effects(uid, T).defense, help, wish: plan ? JSON.parse(plan.wish) : [], planned: !!plan };
+  return { uid, attack, defend, supply: supply(budget, attack + defend, g.rules), bonus: n.defense, guard: g.effects(uid, T).defense, help, wish: plan ? JSON.parse(plan.wish) : [], planned: !!plan };
 }
 
 function die(g, uid, lost) {

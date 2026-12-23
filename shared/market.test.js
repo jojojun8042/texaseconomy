@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BANK, bankLimit, borderCells, connected, credit, dailyPriceFactor, loanOwed, landPrice } from './market.js';
+import { RULES } from './rules.js';
+import { bankLimit, bankRate, borderCells, connected, credit, dailyPriceFactor, loanOwed, landPrice } from './market.js';
 import { gridDisk } from './hex.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
@@ -41,11 +42,11 @@ test('국경 칸: 내 칸과 붙은 상대 칸', () => {
 });
 
 test('신용등급에 따라 이자와 한도가 다르다', () => {
-  assert.deepEqual([BANK.A.rate, BANK.B.rate, BANK.C.rate], [0.008, 0.01, 0.015]);
-  assert.equal(bankLimit('A', 1000), 3000);
-  assert.equal(bankLimit('B', 1000), 2000);
-  assert.equal(bankLimit('C', 1000), 1000);
-  assert.equal(bankLimit('D', 1000), 0);
+  assert.deepEqual(['A', 'B', 'C', 'D'].map((x) => bankRate(x, RULES)), [0.008, 0.01, 0.015, 0]);
+  assert.equal(bankLimit('A', 1000, RULES), 3000);
+  assert.equal(bankLimit('B', 1000, RULES), 2000);
+  assert.equal(bankLimit('C', 1000, RULES), 1000);
+  assert.equal(bankLimit('D', 1000, RULES), 0);
 });
 
 test('등급은 A~D 안에서 움직인다', () => {

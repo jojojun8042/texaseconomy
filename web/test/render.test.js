@@ -180,3 +180,28 @@ test('다른 나라 칸을 누르면 주인 이름 옆에 관계 이름표가 �
   assert.deepEqual(tags(cell(step(3))), ['동맹', '무역 협정', '답 기다림']);
   assert.deepEqual(tags(cell(step(9))), []);
 });
+
+test('규칙 숫자를 바꾸면 화면에 적힌 숫자도 모두 따라 바뀐다', async () => {
+  const g = newGame();
+  join(g, 'a', HOME); join(g, 'b', step(2));
+  give(g, 'a', step(1));
+  g.nextDay(8);
+  const to = { studyPay: 130, studyHours: 9, farmCost: 250, portCost: 450, farmIncome: 13, factoryIncome: 37, upkeep: 0.02, depositRate: 0.006, depositCap: 20000, sellBack: 0.55, demolishBack: 0.1, soldierUpkeep: 0.35, supplyCost: 0.7, maxShare: 0.45, clanSize: 13, clanGrant: 700, timesB: 4, rateB: 0.013 };
+  g.setMeta('rules', JSON.stringify([{ id: 1, from: 0, set: to }]));
+  applyQuotes(g, STOCKS.map((s) => ({ id: s.id, raw: 100, time: g.now - HOUR, prev: 90 })), g.now);
+  g.do('a', 'declare', { to: 'b' });
+  const has = async (name, ...list) => { const html = (await draw(name, view(g, 'a'))).replaceAll('<!-- -->', ''); for (const t of list) assert.match(html, t, name); };
+  await has('Nation', /1시간 공부하면 130 TD/, /하루 9시간까지/, /하루 0\.35 TD/);
+  await has('Bank', /이자 0\.6%/, /20,000 TD까지만/, /1\.30%/);
+  await has('Clan', /클랜은 13명까지/);
+  await has('Help', /1시간 공부하면 130 TD/, /하루 9시간까지/, /450 TD로 항구/);
+  g.do('a', 'clanCreate', { name: '텍사스' });
+  await has('Clan', /1 \/ 13/, /700 TD까지/);
+  await has('War', /1배에 필요한 예산/);
+  const { Mine } = await vite.ssrLoadModule('/src/components/Cell.jsx');
+  const { Game } = await vite.ssrLoadModule('/src/game.js');
+  const game = view(g, 'a');
+  const info = g.do('a', 'cell', { cell: step(1) });
+  const html = renderToString(React.createElement(Game.Provider, { value: game }, React.createElement(Mine, { info, row: game.me.cells.find((c) => c.cell === step(1)) }))).replaceAll('<!-- -->', '');
+  for (const t of [/하루 13 TD/, /하루 37 TD/, /250 TD에 짓기/, /하루 유지비 5 TD/]) assert.match(html, t);
+});

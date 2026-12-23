@@ -1,4 +1,4 @@
-// 관리자 화면 (/admin): 로그인, 한눈에 보기, 알림 보내기, 기록. 나라 하나는 AdminNation.jsx, 여러 나라 사이의 일은 AdminDeals.jsx가 맡는다.
+// 관리자 화면 (/admin): 로그인, 한눈에 보기, 알림 보내기, 기록. 나라 하나는 AdminNation.jsx, 여러 나라 사이의 일은 AdminDeals.jsx, 모두에게 영향을 주는 규칙과 공지와 점검은 AdminSite.jsx가 맡는다.
 // 여기서 숨기는 것은 보호가 아니다. 관리자인지는 요청마다 서버가 로그인한 구글 계정으로 확인한다
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
@@ -7,6 +7,7 @@ import { auth, DEV_UID } from '../firebase.js';
 import { studyText } from '../adminForm.js';
 import { ago, amount, count, dayText, shortCount, timeText } from '../util.js';
 import AdminDeals from './AdminDeals.jsx';
+import AdminSite from './AdminSite.jsx';
 import AdminNation, { Confirm, FLAGS } from './AdminNation.jsx';
 import { Empty, Section, Swatch, Tabs } from './Ui.jsx';
 
@@ -97,7 +98,7 @@ export const LogList = ({ list, onOpen }) => (list.length ? (
   ))}</ul>
 ) : <Empty>아직 한 일이 없어요.</Empty>);
 
-const TABS = [['home', '한눈에 보기'], ['deals', '관계와 거래'], ['send', '알림 보내기'], ['log', '기록']];
+const TABS = [['home', '한눈에 보기'], ['deals', '관계와 거래'], ['send', '알림 보내기'], ['site', '규칙과 공지'], ['log', '기록']];
 
 function Desk() {
   const [data, setData] = useState(null);
@@ -106,6 +107,7 @@ function Desk() {
   const [open, setOpen] = useState(null); // 보고 있는 나라의 id
   const [d, setD] = useState(null);
   const [deals, setDeals] = useState(null);
+  const [site, setSite] = useState(null);
   const [done, setDone] = useState('');
 
   const load = useCallback(() => api('adminHome').then((r) => { setData(r); setError(''); }).catch((e) => setError(e.message)), []);
@@ -113,6 +115,7 @@ function Desk() {
   // 볼 때마다 새로 불러온다. 그 사이에 게임에서 끝난 일이 있을 수 있다
   const loadDeals = useCallback(() => { setDeals(null); api('adminDeals').then((r) => { setDeals(r); setError(''); }).catch((e) => setError(e.message)); }, []);
   useEffect(() => { if (tab === 'deals') loadDeals(); }, [tab, loadDeals]);
+  useEffect(() => { if (tab === 'site') { setSite(null); api('adminSite').then((r) => { setSite(r); setError(''); }).catch((e) => setError(e.message)); } }, [tab]);
   const show = (id) => {
     setOpen(id);
     setD(null);
@@ -127,6 +130,7 @@ function Desk() {
     const r = await api(op, body);
     if (r.info) setD(r);
     if (r.treaties) setDeals(r);
+    if (r.rules) setSite(r);
     setDone(said);
     load();
   };
@@ -144,6 +148,7 @@ function Desk() {
               {tab === 'home' && <Home data={data} onOpen={show} />}
               {tab === 'deals' && (deals ? <AdminDeals data={deals} act={act} onReload={loadDeals} /> : !error && <p className="muted">불러오는 중이에요.</p>)}
               {tab === 'send' && <Send data={data} act={act} />}
+              {tab === 'site' && (site ? <AdminSite data={site} act={act} /> : !error && <p className="muted">불러오는 중이에요.</p>)}
               {tab === 'log' && <Log data={data} onOpen={show} />}
             </>
           ) : !error && <p className="muted">불러오는 중이에요.</p>}

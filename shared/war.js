@@ -4,16 +4,13 @@ import { gridDisk } from './hex.js';
 
 export const WAR_DAYS = 7;
 export const MAX_CONSCRIPT = 0.2;
-export const SOLDIER_UPKEEP = 0.1; // 군인 1명 하루 유지비
-export const SUPPLY_COST = 0.5; // 군인 1명 하루 보급비
 export const FORT_RATIO = 1.5;
-export const DECLARE_MONEY = 500;
 export const DECLARE_HAPPY = 5;
 export const MAX_WARS = 2;
 
-export function supply(budget, soldiers) {
+export function supply(budget, soldiers, rules) {
   if (!(soldiers > 0)) return 1;
-  return Math.min(1.5, Math.max(0.5, budget / (soldiers * SUPPLY_COST)));
+  return Math.min(1.5, Math.max(0.5, budget / (soldiers * rules.supplyCost)));
 }
 
 export function cellsTaken(attackPower, defendPower) {

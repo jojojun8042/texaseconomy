@@ -1,10 +1,10 @@
 // 나라: 알림, 지수, 다음 정산 예상, GDP, 군대, 공부
 import { useEffect, useState } from 'react';
-import { useGame } from '../game.js';
+import { useGame, useRules } from '../game.js';
 import { balanceText, changeText } from '../money.js';
 import { ago, amount, count, dayText, duration, percent, signed, td, timeText, unseen } from '../util.js';
 import { CRISIS, INDEX_NAMES, INDICES, popChange, WARN } from '../../../shared/indices.js';
-import { MAX_CONSCRIPT, SOLDIER_UPKEEP } from '../../../shared/war.js';
+import { MAX_CONSCRIPT } from '../../../shared/war.js';
 import { Chart, dayPoints, Empty, IndexBar, Num, Rows, Section, Tabs, tone } from './Ui.jsx';
 import Icon from './Icon.jsx';
 
@@ -61,22 +61,24 @@ function Alerts() {
 function Soldiers() {
   const { me, act } = useGame();
   const { soldiers, pop } = me.nation;
+  const { soldierUpkeep } = useRules();
   const [n, setN] = useState(soldiers);
   const max = Math.floor(pop * MAX_CONSCRIPT);
   return (
     <Section title="군대">
-      <p className="muted small">인구의 20%인 {count(max)}명까지 뽑을 수 있어요. 군인 1명에 하루 {SOLDIER_UPKEEP} TD가 들고, 군인은 생산을 하지 않아요.</p>
+      <p className="muted small">인구의 20%인 {count(max)}명까지 뽑을 수 있어요. 군인 1명에 하루 {soldierUpkeep} TD가 들고, 군인은 생산을 하지 않아요.</p>
       <div className="inline">
         <Num label="군인 수" value={n} onChange={setN} max={max} unit="명" />
         <button className="btn" disabled={n === null || n === soldiers} onClick={() => act('soldiers', { n }, { done: `군인을 ${count(n)}명으로 정했어요.` })}>바꾸기</button>
       </div>
-      {n > 0 && <p className="small">하루 유지비 {td(n * SOLDIER_UPKEEP)}</p>}
+      {n > 0 && <p className="small">하루 유지비 {td(n * soldierUpkeep)}</p>}
     </Section>
   );
 }
 
 function Overview() {
   const { me, now, sync, syncing } = useGame();
+  const { studyPay, studyHours } = useRules();
   const { nation, gdp } = me;
   const f = nation.forecast;
   const m = f.money;
@@ -109,7 +111,7 @@ function Overview() {
       </Section>
       <Soldiers key={nation.soldiers} />
       <Section title="공부">
-        <p>플래너로 1시간 공부하면 100 TD가 들어와요. 하루 12시간까지 인정해요.</p>
+        <p>플래너로 1시간 공부하면 {studyPay} TD가 들어와요. 하루 {studyHours}시간까지 인정해요.</p>
         <Rows list={[['오늘 들어온 공부', nation.studyMs ? duration(nation.studyMs) : '아직 없어요'], ['마지막으로 가져온 때', ago(nation.lastSync, now)]]} />
         <div className="btns"><button className="btn" data-tut="sync" onClick={sync} disabled={syncing}><Icon name="sync" size={18} />{syncing ? '가져오는 중' : '공부 기록 가져오기'}</button><a className="btn" href="https://planner.texaschess.kr/" target="_blank" rel="noreferrer">플래너 열기</a></div>
       </Section>

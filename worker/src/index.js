@@ -77,6 +77,7 @@ export default {
     const url = new URL(request.url);
     const op = (/^\/api\/([A-Za-z]+)$/.exec(url.pathname) || [])[1];
     if (op === 'prices' && request.method === 'GET') return json(await worldOf(env).prices());
+    if (op === 'notices' && request.method === 'GET') return json(await worldOf(env).site());
     if (!PLANNER_OPS.includes(op)) return handle(request, env, url, op);
     const res = request.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await handle(request, env, url, op);
     for (const [k, v] of Object.entries({ origin: PLANNER_ORIGIN, methods: 'POST', headers: 'authorization, content-type' })) res.headers.set(`access-control-allow-${k}`, v);

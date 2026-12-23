@@ -2,17 +2,15 @@
 import { CRISIS, GOOD, WARN } from './indices.js';
 
 export const BUILDINGS = {
-  farm: { name: '농장', cost: 200, income: 10 },
-  factory: { name: '공장', cost: 500, income: 30 },
-  house: { name: '주택', cost: 300, people: 250 },
-  fort: { name: '요새', cost: 400 },
-  port: { name: '항구', cost: 400 },
+  farm: { name: '농장' },
+  factory: { name: '공장' },
+  house: { name: '주택', people: 250 },
+  fort: { name: '요새' },
+  port: { name: '항구' },
 };
-export const UPKEEP = 0.01; // 매일 짓는 값의 1%
-export const dailyUpkeep = (kind) => BUILDINGS[kind].cost * UPKEEP; // 건물 하나의 하루 유지비
-export const DEPOSIT_RATE = 0.005;
-export const DEPOSIT_CAP = 10000; // 이자를 받는 예금의 한도
-export const START_MONEY = 1000;
+// rules는 관리자가 바꿀 수 있는 숫자들(rules.js)이다. 짓는 값과 수입도 거기에 있다
+export const buildCost = (kind, rules) => rules[`${kind}Cost`];
+export const dailyUpkeep = (kind, rules) => buildCost(kind, rules) * rules.upkeep; // 건물 하나의 하루 유지비
 export const START_POP = 500;
 export const CELL_PEOPLE = 500;
 export const CAPITAL_PEOPLE = 1000;
@@ -65,14 +63,14 @@ export function dailyMoney({ pop, soldiers, indices, taxes, taxBoost }) {
 }
 
 // 농장과 공장이 버는 돈. cells: { farms, factories, prod(시설 배율), factory(공장 배율) }
-export function facilityIncome(cells, ix) {
+export function facilityIncome(cells, ix, rules) {
   let mult = 1;
   if (ix.health >= GOOD) mult *= 1.05;
   if (ix.health < WARN) mult *= 0.8;
   if (ix.edu >= GOOD) mult *= 1.1;
   if (ix.edu < WARN) mult *= 0.9;
-  const farm = BUILDINGS.farm.income * (ix.env < CRISIS ? 0.5 : 1);
-  return cells.reduce((sum, c) => sum + farm * c.farms * (1 + c.prod) + BUILDINGS.factory.income * c.factories * (1 + c.prod + c.factory), 0) * mult;
+  const farm = rules.farmIncome * (ix.env < CRISIS ? 0.5 : 1);
+  return cells.reduce((sum, c) => sum + farm * c.farms * (1 + c.prod) + rules.factoryIncome * c.factories * (1 + c.prod + c.factory), 0) * mult;
 }
 
 // 국방(최대 30%), 관광(최대 50%) 예산이 주는 보너스

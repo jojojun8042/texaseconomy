@@ -1,21 +1,22 @@
 // 전쟁: 군대 나누기, 판정 결과, 종전 협상, 동맹 지원군
 import { useState } from 'react';
-import { useGame } from '../game.js';
+import { useGame, useRules } from '../game.js';
 import { amount, count, dayText, percent, td, timeLeft, timeText } from '../util.js';
-import { supply, SUPPLY_COST, WAR_DAYS } from '../../../shared/war.js';
+import { supply, WAR_DAYS } from '../../../shared/war.js';
 import { AskButton, Empty, Num, Rows, Section } from './Ui.jsx';
 
 function Plan({ w }) {
   const { act, choose } = useGame();
-  const [p, setP] = useState(w.plan || { attack: 0, defend: w.free, budget: Math.round(w.free * SUPPLY_COST), wish: [] });
+  const rules = useRules();
+  const [p, setP] = useState(w.plan || { attack: 0, defend: w.free, budget: Math.round(w.free * rules.supplyCost), wish: [] });
   const set = (k) => (v) => setP({ ...p, [k]: v });
   const n = (p.attack || 0) + (p.defend || 0);
-  const need = n * SUPPLY_COST;
+  const need = n * rules.supplyCost;
   return (
     <>
       <p className="muted small">쓸 수 있는 군인은 {count(w.free)}명이에요. 군인은 나라 메뉴에서 더 뽑을 수 있어요. {!w.plan && '정하지 않으면 모두 방어해요.'}</p>
       <div className="inline three"><Num label="공격 군대" value={p.attack} onChange={set('attack')} max={w.free} unit="명" /><Num label="방어 군대" value={p.defend} onChange={set('defend')} max={w.free} unit="명" /><Num label="하루 전쟁 예산" value={p.budget} onChange={set('budget')} unit="TD" /></div>
-      <Rows list={[['보급', `${amount(supply(p.budget || 0, n))}배`, n && p.budget < need ? 'bad' : ''], ['1배에 필요한 예산', td(need)]]} />
+      <Rows list={[['보급', `${amount(supply(p.budget || 0, n, rules))}배`, n && p.budget < need ? 'bad' : ''], ['1배에 필요한 예산', td(need)]]} />
       <div className="btns">
         <button className="btn" onClick={() => choose({ title: '먼저 점령하고 싶은 칸을 골라 주세요', allowed: [...w.border, ...w.lost], chosen: p.wish, max: 10 }).then((wish) => wish && setP((x) => ({ ...x, wish })))}>목표 고르기{p.wish.length > 0 && ` (${p.wish.length}칸)`}</button>
         <button className="btn solid" disabled={p.attack === null || p.defend === null || p.budget === null || n > w.free} onClick={() => act('warPlan', { war: w.id, ...p }, { done: '군대를 나눴어요. 새벽 5시 판정에 쓰여요.' })}>저장하기</button>
@@ -77,9 +78,10 @@ function Battle({ b, foe }) {
 
 function Aid({ a }) {
   const { act } = useGame();
+  const { supplyCost } = useRules();
   const [n, setN] = useState(a.sent);
   return (
-    <li><p><b>{a.side.nick}</b> 대 {a.against}</p><p className="muted small">지원군은 동맹의 방어를 도와요. 내 군대의 절반까지 보낼 수 있고 하루 1명에 0.5 TD가 들어요.</p>
+    <li><p><b>{a.side.nick}</b> 대 {a.against}</p><p className="muted small">지원군은 동맹의 방어를 도와요. 내 군대의 절반까지 보낼 수 있고 하루 1명에 {supplyCost} TD가 들어요.</p>
       <div className="inline"><Num label="지원군" value={n} onChange={setN} unit="명" /><button className="btn" disabled={n === null || n === a.sent} onClick={() => act('warHelp', { war: a.war, side: a.side.id, n }, { done: n ? `지원군 ${count(n)}명을 보냈어요.` : '지원군을 불러들였어요.' })}>보내기</button></div></li>
   );
 }

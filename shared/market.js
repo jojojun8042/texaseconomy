@@ -1,10 +1,8 @@
 // 땅값과 땅 거래, 은행 대출 규칙(기획서 7장).
 import { gridDisk } from './hex.js';
 
-export const SELL_BACK = 0.7; // 게임에 되팔 때 받는 비율
 export const SALE_MIN = 0.5;
 export const SALE_MAX = 3;
-export const DEMOLISH_BACK = 0.3;
 export const MAX_BUILDINGS = 3;
 export const MARK_PRICE = 3; // 랜드마크 칸은 기본 땅값의 3배
 export const TRADE_REACH = 3;
@@ -42,9 +40,11 @@ export const borderCells = (mine, theirs) => [...theirs].filter((c) => neighbors
 // ---------- 은행 ----------
 
 export const GRADES = ['A', 'B', 'C', 'D'];
-export const BANK = { A: { rate: 0.008, times: 3 }, B: { rate: 0.01, times: 2 }, C: { rate: 0.015, times: 1 }, D: { rate: 0, times: 0 } };
+// D등급은 빌릴 수 없어서 숫자가 없다
+export const bankTimes = (grade, rules) => rules[`times${grade}`] ?? 0;
+export const bankRate = (grade, rules) => rules[`rate${grade}`] ?? 0;
 export const SEIZE_AFTER = 7; // 연체 7일이면 은행이 땅을 가져간다
-export const bankLimit = (grade, weekGdp) => BANK[grade].times * weekGdp;
+export const bankLimit = (grade, weekGdp, rules) => bankTimes(grade, rules) * weekGdp;
 
 // 등급을 step만큼 올리거나(+) 내린다(-)
 export const credit = (grade, step) => GRADES[Math.min(3, Math.max(0, GRADES.indexOf(grade) - step))];

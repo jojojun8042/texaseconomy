@@ -1,19 +1,24 @@
-// 업데이트 공지. 새 소식이 있으면 맨 위에 하나 더한다. 한 번 닫으면 그 소식은 다시 보이지 않는다
+// 공지. 새 약관 공지와 관리자가 올린 공지를 차례로 띄운다. 한 번 닫은 공지는 다시 보이지 않는다
 import { useEffect, useRef, useState } from 'react';
-import { latestNotice, NOTICE_KEY, openAtTop } from '../notices.js';
+import { openAtTop, rememberSeen, unreadNotices } from '../notices.js';
 
-export default function Notice() {
+function Box({ notice, onClose }) {
   const box = useRef(null);
-  const [notice, setNotice] = useState(() => latestNotice(localStorage.getItem(NOTICE_KEY)));
-  useEffect(() => { if (notice) openAtTop(box.current); }, [notice]);
-  if (!notice) return null;
-  const close = () => { localStorage.setItem(NOTICE_KEY, notice.id); setNotice(null); };
+  useEffect(() => { openAtTop(box.current); }, []);
   return (
-    <dialog ref={box} className="notice" onClose={close} aria-labelledby="notice-title">
+    <dialog ref={box} className="notice" onClose={onClose} aria-labelledby="notice-title">
       <h2 id="notice-title">{notice.title}</h2>
       <p className="muted small">{notice.date}</p>
-      <ul className="plain">{notice.lines.map((x) => <li key={x}>{x}</li>)}</ul>
+      <ul className="plain">{notice.lines.map((x, i) => <li key={i}>{x}</li>)}</ul>
       <button className="btn solid" onClick={() => box.current.close()} autoFocus>확인했어요</button>
     </dialog>
   );
+}
+
+// posted: 서버에서 받은 공지들. 아직 못 받았으면 null이고, 받을 때까지 기다린다
+export default function Notice({ posted }) {
+  const [closed, setClosed] = useState(0); // 닫을 때마다 남은 공지를 다시 찾는다
+  const next = posted && unreadNotices(localStorage, posted)[0];
+  if (!next) return null;
+  return <Box key={`${next.id}-${closed}`} notice={next} onClose={() => { rememberSeen(localStorage, next, posted); setClosed(closed + 1); }} />;
 }

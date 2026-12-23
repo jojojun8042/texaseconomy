@@ -2,7 +2,8 @@
 // 저장소는 밖에서 받는다. 운영에서는 Cloudflare Durable Object, 시험에서는 node의 SQLite다.
 import { josa } from '../../shared/josa.js';
 import { ADDED, SCHEMA } from './schema.js';
-import { DAY, dayStart } from '../../shared/time.js';
+import { rulesAt } from '../../shared/rules.js';
+import { DAY, dayStart, koreanTime } from '../../shared/time.js';
 import * as nation from './nation.js';
 import * as lands from './lands.js';
 import * as bank from './bank.js';
@@ -14,6 +15,7 @@ import * as ranking from './ranking.js';
 import * as ports from './ports.js';
 import * as admin from './admin.js';
 import * as adminDeals from './adminDeals.js';
+import * as adminSite from './adminSite.js';
 import { effectsOf, settleDay } from './settle.js';
 
 // 플레이어에게 그대로 보여 줘도 되는 오류
@@ -27,8 +29,8 @@ export const fail = (message, status) => { throw new GameError(message, status);
 
 // 파일들이 서로를 불러와서, 모두 읽힌 다음인 첫 요청 때 모은다
 let OPS = null;
-const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops, ...adminDeals.ops });
-const isAdminOp = (op) => Object.hasOwn(admin.ops, op) || Object.hasOwn(adminDeals.ops, op);
+const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops, ...adminDeals.ops, ...adminSite.ops });
+const isAdminOp = (op) => [admin, adminDeals, adminSite].some((m) => Object.hasOwn(m.ops, op));
 // 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
 const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
 
@@ -41,6 +43,7 @@ export class Game {
     exec(SCHEMA);
     for (const [table, column, type] of ADDED) if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
+    this.useRules(now);
   }
 
   all(query, ...args) { return this.sql(query, ...args); }
@@ -56,12 +59,34 @@ export class Game {
   // 지도에 보이는 것이 바뀌면 번호를 올린다. 화면은 이 번호가 그대로면 지도를 다시 받지 않는다
   bump() { this.setMeta('version', Number(this.meta('version') || 0) + 1); }
 
-  // 밀린 새벽 5시 정산을 하루씩 모두 한다
+  // ---------- 관리자가 정하는 것 ----------
+
+  // 규칙 숫자를 바꾼 목록 [{ id, from, set }]. rules는 지금 쓰는 숫자들이다
+  changes() { return JSON.parse(this.meta('rules') || '[]'); }
+  useRules(at) { this.rules = rulesAt(this.changes(), at); }
+
+  // 하고 있거나 하기로 한 점검 { from, until, reason }. 끝나는 시각이 지나면 없는 것으로 친다
+  pause(now) {
+    const p = JSON.parse(this.meta('pause') || 'null');
+    return p && now < p.until ? p : null;
+  }
+  paused(now) {
+    const p = this.pause(now);
+    return p && now >= p.from ? p : null;
+  }
+
+  // 로그인하지 않아도 볼 수 있는 것
+  site(now) { return { notices: adminSite.posted(this, now), pause: this.pause(now) }; }
+
+  // 밀린 새벽 5시 정산을 하루씩 모두 한다. 끝난 날의 일이라 그날의 숫자를 쓴다. 점검하는 동안에는 기다린다
   catchUp(now) {
+    if (this.paused(now)) { this.useRules(now); return; }
     for (let next = Number(this.meta('settled')) + DAY; next <= now; next += DAY) {
+      this.useRules(next - 1);
       settleDay(this, next);
       this.setMeta('settled', next);
     }
+    this.useRules(now);
     admin.dropBars(this, now);
   }
 
@@ -70,7 +95,11 @@ export class Game {
     if (typeof body.uid !== 'string' || !body.uid) fail('로그인이 필요해요.', 401);
     if (isAdminOp(body.op)) {
       if (body.admin !== true) fail('관리자만 할 수 있어요.', 403);
-    } else if (!READS.has(body.op) && !['seenAlerts', 'tutorialDone'].includes(body.op)) admin.checkSuspended(this, body.uid, now); // 정지돼도 보기와 기록 삭제는 할 수 있다
+    } else if (!READS.has(body.op) && !['seenAlerts', 'tutorialDone'].includes(body.op)) { // 정지되거나 점검 중이어도 보기와 기록 삭제는 할 수 있다
+      admin.checkSuspended(this, body.uid, now);
+      const p = this.paused(now);
+      if (p) fail(`점검 중이라 지금은 할 수 없어요. ${koreanTime(p.until)}에 끝날 예정이에요. 이유: ${p.reason}`, 503);
+    }
     return this.atomic(() => {
       this.catchUp(now);
       const extra = op(this, body.uid, body, now);

@@ -3,9 +3,7 @@ import { fail, integer, money } from './game.js';
 import { DAY, dayKey } from '../../shared/time.js';
 import { josa } from '../../shared/josa.js';
 
-const MAX_MEMBERS = 8;
 const WAIT = DAY;
-const GRANT_MAX = 500;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 I, O, 0, 1은 뺐다
 
 const membership = (g, uid) => g.one('SELECT * FROM clan_members WHERE uid = ?', uid);
@@ -71,7 +69,7 @@ function clanAnswer(g, uid, { id, accept }, now) {
   const r = g.one('SELECT * FROM clan_requests WHERE uid = ? AND clan = ?', String(id || ''), c.id) || fail('그런 신청이 없어요.');
   if (accept === true) {
     const members = membersOf(g, c.id);
-    if (members.length >= MAX_MEMBERS) fail('클랜은 8명까지 들어올 수 있어요.');
+    if (members.length >= g.rules.clanSize) fail(`클랜은 ${g.rules.clanSize}명까지 들어올 수 있어요.`);
     if (members.some((m) => atWar(g, m.uid, r.uid))) fail('클랜원과 전쟁 중인 나라는 받을 수 없어요.');
     g.run('INSERT INTO clan_members (uid, clan, joined_at) VALUES (?, ?, ?)', r.uid, c.id, now);
   }
@@ -120,7 +118,7 @@ function clanDonate(g, uid, { amount }, now) {
 function clanGrant(g, uid, { id, amount }, now) {
   const c = mustLead(g, uid);
   memberOf(g, c, id);
-  amount = integer(amount, '지원 금액', 1, GRANT_MAX);
+  amount = integer(amount, '지원 금액', 1, g.rules.clanGrant);
   if (c.granted_day === dayKey(now)) fail('클랜 금고 지원은 하루에 한 번만 할 수 있어요.');
   if (amount > c.money + 1e-6) fail('클랜 금고에 돈이 모자라요.');
   g.run('UPDATE clans SET money = money - ?, granted_day = ? WHERE id = ?', amount, dayKey(now), c.id);

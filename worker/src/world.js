@@ -48,4 +48,6 @@ export class World extends DurableObject {
   }
 
   prices() { return priceStatus(this.game); }
+
+  site() { return this.game.site(Date.now()); }
 }

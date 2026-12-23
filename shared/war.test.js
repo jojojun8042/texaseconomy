@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RULES } from './rules.js';
 import { battle, cellsTaken, pickTargets, supply } from './war.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
 
 test('보급 배율은 0.5에서 1.5까지다', () => {
-  near(supply(50, 100), 1);
-  near(supply(0, 100), 0.5);
-  near(supply(1000, 100), 1.5);
-  near(supply(10, 0), 1);
+  near(supply(50, 100, RULES), 1);
+  near(supply(0, 100, RULES), 0.5);
+  near(supply(1000, 100, RULES), 1.5);
+  near(supply(10, 0, RULES), 1);
 });
 
 test('공격이 더 크면 1칸, 2배면 2칸, 3배면 3칸이고 같으면 막는다', () => {

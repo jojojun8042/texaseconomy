@@ -24,8 +24,11 @@ export const STEPS = [
   { id: 'end', text: '연습이 끝났어요. 이제 진짜 수도를 골라 주세요.', button: '게임 시작하기', started: { text: '연습이 끝났어요. 이제 내 나라로 돌아갈게요.', button: '내 나라로 돌아가기' } },
 ];
 
-// 안내 창에 적을 문구와 버튼
-export const cardOf = (step, started) => (started && step.started) || { text: step.text, button: step.button };
+// 안내 창에 적을 문구와 버튼. changed: 관리자가 규칙 숫자를 바꿔서 연습과 실제 나라가 다른지
+export function cardOf(step, started, changed) {
+  const card = (started && step.started) || { text: step.text, button: step.button };
+  return changed && step.id === 'start' ? { ...card, text: `${card.text} 실제 나라와 숫자가 조금 다를 수 있어요.` } : card;
+}
 
 export const find = (page, name) => page.querySelector(`[data-tut="${name}"]`);
 
