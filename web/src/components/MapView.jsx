@@ -110,7 +110,7 @@ export default function MapView({ land, world, uid, labels = NONE, selected, rea
     set('owned', world.cells.map(([cell, owner]) => hex(cell, { color: colorOf(owner), resting: world.owners[owner]?.resting ? 1 : 0 })));
     set('held', world.cells.filter((c) => c[7]).map((c) => hex(c[0], { color: colorOf(c[7]) })));
     set('borders', [...groups].map(([owner, cells]) => ({ type: 'Feature', properties: { color: colorOf(owner, owner === uid ? landColor : borderColor), mine: owner === uid ? 1 : 0 }, geometry: { type: 'MultiLineString', coordinates: cellBorders(cells) } })));
-    set('clans', [...clanCells(world)].map(([id, cells]) => ({ type: 'Feature', properties: { id }, geometry: { type: 'MultiLineString', coordinates: cellBorders(cells) } })));
+    set('clans', clanCells(world).map((cells) => ({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: cellBorders(cells) } })));
     set('capitals', Object.entries(world.owners).map(([u, o]) => point(o.capital, { color: colorOf(u), nick: labels[u] || o.nick, mine: u === uid ? 1 : 0 })));
     set('things', things);
     set('marks', LANDMARKS.map((l) => { const mine = mineCells.has(l.cell); return point(l.cell, { name: l.name, mine: mine ? 1 : 0, icon: `${mine ? 'mine' : 'mark'}-${markIcon(l)}` }); }));

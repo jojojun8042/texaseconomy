@@ -33,9 +33,22 @@ test('셋이 서로 붙어 있어도 모두 구분되는 색이 되고, 빨강(�
   for (const k of ['a', 'b', 'c']) assert.ok(h[k].hue >= 20 && h[k].hue <= 340);
 });
 
-test('같은 클랜 나라들의 칸을 클랜마다 모은다', () => {
-  const w = worldOf({ a: 100, b: 200, c: 300 }, [[HOME, 'a'], [step(1), 'b'], [step(2), 'c'], [step(3), 'a']]);
-  w.owners.a.clan = { id: 7, name: '별' };
-  w.owners.b.clan = { id: 7, name: '별' };
-  assert.deepEqual([...clanCells(w)].map(([id, cells]) => [id, cells.sort()]), [[7, [HOME, step(1), step(3)].sort()]]);
+const clanWorld = (cells) => {
+  const w = worldOf({ a: 100, b: 200, c: 300 }, cells);
+  for (const k of ['a', 'b']) w.owners[k].clan = { id: 7, name: '별' };
+  return w;
+};
+
+test('같은 클랜끼리 붙어 있으면 그 땅을 한 덩어리로 묶는다', () => {
+  const w = clanWorld([[HOME, 'a'], [step(1), 'b'], [step(2), 'c']]);
+  assert.deepEqual(clanCells(w).map((x) => x.sort()), [[HOME, step(1)].sort()]);
+});
+
+test('같은 클랜이어도 서로 떨어져 있으면 테두리를 그리지 않는다', () => {
+  assert.deepEqual(clanCells(clanWorld([[HOME, 'a'], [step(8), 'b']])), []);
+});
+
+test('클랜원과 붙은 덩어리만 묶고, 떨어진 땅은 뺀다', () => {
+  const w = clanWorld([[HOME, 'a'], [step(1), 'b'], [step(8), 'a'], [step(9), 'a']]);
+  assert.deepEqual(clanCells(w).map((x) => x.sort()), [[HOME, step(1)].sort()]);
 });

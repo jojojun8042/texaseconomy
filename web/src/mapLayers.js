@@ -26,7 +26,7 @@ export function addLayers(map, theme, picture) {
   const border = { 'line-cap': 'round', 'line-sort-key': ['get', 'mine'] }; // 맞닿은 곳에서는 내 나라 국경이 위에 온다
   add('border-casing', 'line', 'borders', { layout: border, paint: { 'line-color': c.casing, 'line-width': zoom(6, 2, 11, ['case', mine, 8, 6]) } }, 'road-name');
   add('border-line', 'line', 'borders', { layout: border, paint: { 'line-color': ['get', 'color'], 'line-width': zoom(6, 1.2, 11, ['case', mine, 4.5, 3]) } }, 'road-name');
-  // 같은 클랜 나라들의 바깥 둘레. 나라 색 대신 이 점선으로 한 클랜임을 보여 준다
+  // 서로 붙어 있는 같은 클랜 나라들의 바깥 둘레. 나라 색 대신 이 점선으로 한 클랜임을 보여 준다
   source('clans');
   add('clan-casing', 'line', 'clans', { layout: { 'line-cap': 'round' }, paint: { 'line-color': c.casing, 'line-width': zoom(6, 3, 11, 9) } }, 'road-name');
   add('clan-line', 'line', 'clans', { paint: { 'line-color': c.text, 'line-width': zoom(6, 1.5, 11, 4), 'line-dasharray': [1.5, 1.2] } }, 'road-name');
