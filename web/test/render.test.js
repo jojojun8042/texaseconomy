@@ -220,8 +220,9 @@ test('규칙 숫자를 바꾸면 화면에 적힌 숫자도 모두 따라 바뀐
 const plain = (html) => html.replaceAll('<!-- -->', '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
 test('출석 달력에 출석한 날과 받은 보상, 이어 가면 받을 보상이 보인다', async () => {
-  const g = newGame({ playFrom: 0 });
+  const g = newGame();
   join(g, 'a', HOME);
+  g.do('a', 'playAgree', { on: true });
   for (let i = 0; i < 3; i++) { const s = g.now; g.now += HOUR; g.do('a', 'sync', { logs: [{ id: `c${i}`, end: g.now, segs: [['s', s, g.now]] }] }); if (i < 2) { g.nextDay(); g.now += 5 * HOUR; } }
   const html = await draw('Attend', view(g, 'a'));
   assert.match(plain(html), /3일 연속/);
@@ -231,18 +232,25 @@ test('출석 달력에 출석한 날과 받은 보상, 이어 가면 받을 보�
   assert.match(html, /12월 28일, 이어 가면 300 TD/);
 });
 
-test('켜지기 전에는 언제부터인지 알려 준다', async () => {
-  const g = newGame({ playFrom: kst('2026-12-31T00:00:00') });
+test('동의하기 전에는 무엇을 왜 저장하는지 알려 주고 동의를 받는다', async () => {
+  const g = newGame();
   join(g, 'a', HOME);
-  assert.match(plain(await draw('Attend', view(g, 'a'))), /12월 31일 새벽 5시부터/);
-  assert.match(plain(await draw('Invite', view(g, 'a'))), /12월 31일부터/);
+  for (const name of ['Attend', 'Invite']) {
+    const html = plain(await draw(name, view(g, 'a')));
+    for (const t of [/출석한 날/, /누구의 초대로/, /동의하지 않아도/, /동의하고 시작하기/]) assert.match(html, t);
+    assert.doesNotMatch(html, /초대 링크 만들기/);
+  }
+  assert.doesNotMatch(plain(await draw('Settings', view(g, 'a'))), /동의 거두기/);
+  g.do('a', 'playAgree', { on: true });
+  assert.match(plain(await draw('Settings', view(g, 'a'))), /동의 거두기/);
 });
 
 test('친구 초대에 링크와 초대한 친구가 보인다', async () => {
-  const g = newGame({ playFrom: 0 });
+  const g = newGame();
   join(g, 'a', HOME);
+  g.do('a', 'playAgree', { on: true });
   g.do('a', 'inviteCode');
-  g.do('b', 'register', { nick: '친구나라', invite: g.nation('a').invite });
+  g.do('b', 'register', { nick: '친구나라', invite: g.nation('a').invite, play: true });
   const html = plain(await draw('Invite', view(g, 'a')));
   assert.match(html, /500 TD/);
   assert.match(html, /친구나라 아직 3시간이 안 됐어요/);

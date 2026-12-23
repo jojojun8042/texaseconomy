@@ -16,9 +16,9 @@ function Box({ notice, onClose }) {
 }
 
 // posted: 서버에서 받은 공지들. 아직 못 받았으면 null이고, 받을 때까지 기다린다
-export default function Notice({ posted }) {
+export default function Notice({ posted, children = null }) {
   const [closed, setClosed] = useState(0); // 닫을 때마다 남은 공지를 다시 찾는다
   const next = posted && unreadNotices(localStorage, posted)[0];
-  if (!next) return null;
+  if (!next) return posted ? children : null; // 공지를 다 닫으면 그다음에 물어볼 것
   return <Box key={`${next.id}-${closed}`} notice={next} onClose={() => { rememberSeen(localStorage, next, posted); setClosed(closed + 1); }} />;
 }

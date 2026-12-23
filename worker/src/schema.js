@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS nations (
   study_ms REAL NOT NULL DEFAULT 0, study_td REAL, invest REAL NOT NULL DEFAULT 0,
   last_sync INTEGER NOT NULL, last_seen INTEGER NOT NULL, seen_alert INTEGER NOT NULL DEFAULT 0, report TEXT,
   tutorial_done INTEGER NOT NULL DEFAULT 0,
-  suspended_from INTEGER NOT NULL DEFAULT 0, suspended_until INTEGER NOT NULL DEFAULT 0, suspend_reason TEXT NOT NULL DEFAULT '', given TEXT NOT NULL DEFAULT '{}', invite TEXT
+  suspended_from INTEGER NOT NULL DEFAULT 0, suspended_until INTEGER NOT NULL DEFAULT 0, suspend_reason TEXT NOT NULL DEFAULT '', given TEXT NOT NULL DEFAULT '{}', invite TEXT, play_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS cells (
   cell TEXT PRIMARY KEY, owner TEXT NOT NULL, farms INTEGER NOT NULL DEFAULT 0, factories INTEGER NOT NULL DEFAULT 0, houses INTEGER NOT NULL DEFAULT 0, forts INTEGER NOT NULL DEFAULT 0,
@@ -74,4 +74,5 @@ export const ADDED = [
   ['admin_log', 'others', "TEXT NOT NULL DEFAULT '[]'"],
   ['nations', 'study_td', 'REAL'],
   ['nations', 'invite', 'TEXT'],
+  ['nations', 'play_at', 'INTEGER NOT NULL DEFAULT 0'],
 ];

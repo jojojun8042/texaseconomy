@@ -35,7 +35,7 @@ export function freeNick(g, uid, nick) {
 // n번째 나라의 색(20~340). 가까운 순번끼리 색이 겹치지 않게 황금각으로 돌린다. 빨강은 전쟁 표시에만 쓴다
 const hueOf = (n) => 20 + Math.round((((200 + n * 137.508) % 360) / 360) * 320);
 
-function register(g, uid, { nick, legacy, invite }, now) {
+function register(g, uid, { nick, legacy, invite, play }, now) {
   if (g.nation(uid)) fail('이미 나라 이름을 정했어요.');
   nick = freeNick(g, uid, nick);
   const count = Number(g.meta('joined') || 0);
@@ -43,7 +43,10 @@ function register(g, uid, { nick, legacy, invite }, now) {
   g.run('INSERT INTO nations (uid, nick, hue, joined_at, ix, policy, last_sync, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     uid, nick, hueOf(count), now, JSON.stringify(START_INDICES), JSON.stringify(DEFAULT_POLICY), now, now);
   resumeBar(g, uid, now);
-  joinByInvite(g, uid, invite, now);
+  if (play === true) {
+    g.run('UPDATE nations SET play_at = ? WHERE uid = ?', now, uid);
+    joinByInvite(g, uid, invite, now);
+  }
   g.pay(uid, g.rules.startMoney, '시작 예산', now);
   const bonus = legacyTD(legacy);
   if (bonus > 0 && !g.one('SELECT uid FROM legacy WHERE uid = ?', uid)) {
@@ -217,7 +220,7 @@ export function nationInfo(g, uid, now) {
     alerts: g.all('SELECT id, at, kind, text, cell FROM alerts WHERE uid = ? ORDER BY id DESC LIMIT 60', uid),
     ledger: g.all('SELECT at, delta, reason, balance FROM ledger WHERE uid = ? ORDER BY id DESC LIMIT 60', uid).map((r) => ({ ...r, delta: round(r.delta), balance: round(r.balance) })),
     badges: g.all('SELECT label, at FROM badges WHERE uid = ? ORDER BY id DESC', uid),
-    loans: loansOf(g, uid, now), treaties: treatiesOf(g, uid, now), ports: portInfo(g, uid, now), vassal: vassalInfo(g, uid, now), wars: warsOf(g, uid, now), allyWars: allyWars(g, uid, now), stocks: stockInfo(g, uid, now), clan: clanInfo(g, uid, now), attend: attendInfo(g, uid, now), invite: inviteInfo(g, uid),
+    loans: loansOf(g, uid, now), treaties: treatiesOf(g, uid, now), ports: portInfo(g, uid, now), vassal: vassalInfo(g, uid, now), wars: warsOf(g, uid, now), allyWars: allyWars(g, uid, now), stocks: stockInfo(g, uid, now), clan: clanInfo(g, uid, now), play: !!g.nation(uid).play_at, attend: attendInfo(g, uid, now), invite: inviteInfo(g, uid),
   };
 }
 

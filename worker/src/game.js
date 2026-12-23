@@ -40,9 +40,8 @@ export class Game {
   // store: { sql(질의, ...값) → 줄 목록, exec(여러 문장), atomic(함수) }
   // limitsFrom: 이용약관에 회수와 정지가 들어가는 때, namesFrom: 개인정보처리방침에 관리자 기록이 들어가는 때,
   // dealsFrom: 이용약관에 조약과 전쟁 등을 고치는 일이 들어가는 때, othersFrom: 처리방침에 관련된 다른 나라의 기록이 들어가는 때,
-  // playFrom: 처리방침에 연속 출석과 친구 초대가 들어가는 때
-  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity, dealsFrom = Infinity, othersFrom = namesFrom, playFrom = Infinity }, now) {
-    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom, dealsFrom, othersFrom, playFrom });
+  constructor({ sql, exec, atomic, land, rand = Math.random, verifyFrom = Infinity, limitsFrom = Infinity, namesFrom = Infinity, dealsFrom = Infinity, othersFrom = namesFrom }, now) {
+    Object.assign(this, { sql, atomic, land, rand, verifyFrom, limitsFrom, namesFrom, dealsFrom, othersFrom });
     exec(SCHEMA);
     for (const [table, column, type] of ADDED) if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     if (!this.meta('settled')) this.setMeta('settled', dayStart(now));
@@ -104,7 +103,7 @@ export class Game {
     if (typeof body.uid !== 'string' || !body.uid) fail('로그인이 필요해요.', 401);
     if (isAdminOp(body.op)) {
       if (body.admin !== true) fail('관리자만 할 수 있어요.', 403);
-    } else if (!READS.has(body.op) && !['seenAlerts', 'tutorialDone'].includes(body.op)) { // 정지되거나 점검 중이어도 보기와 기록 삭제는 할 수 있다
+    } else if (!READS.has(body.op) && !['seenAlerts', 'tutorialDone'].includes(body.op) && !(body.op === 'playAgree' && body.on === false)) { // 정지되거나 점검 중이어도 보기와 기록 삭제, 동의 거두기는 할 수 있다
       admin.checkSuspended(this, body.uid, now);
       const p = this.paused(now);
       if (p) fail(`점검 중이라 지금은 할 수 없어요. ${koreanTime(p.until)}에 끝날 예정이에요. 이유: ${p.reason}`, 503);

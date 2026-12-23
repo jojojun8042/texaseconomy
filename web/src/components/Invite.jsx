@@ -1,12 +1,13 @@
 // 친구 초대: 링크 복사와 초대한 친구 목록
 import { useGame } from '../game.js';
 import { inviteLink } from '../invite.js';
+import { PlayAsk } from './PlayConsent.jsx';
 import { Empty, Section } from './Ui.jsx';
 
 export default function Invite() {
   const { me, act, toast } = useGame();
   const { code, friends, waiting } = me.invite;
-  const { from } = me.attend;
+  if (!me.play) return <PlayAsk />;
   const link = code && inviteLink(location.origin, code);
   const share = async () => {
     try {
@@ -20,9 +21,8 @@ export default function Invite() {
     <>
       <Section>
         <p>친구가 내 링크로 가입해서 3시간을 공부하면 <b>둘 다 500 TD</b>를 받아요. 몇 명을 초대해도 모두 받아요.</p>
-        {from ? <p className="banner warn">{Number(from.slice(5, 7))}월 {Number(from.slice(8))}일부터 초대할 수 있어요.</p>
-          : link ? <><p className="invite-link">{link}</p><button className="btn solid" onClick={share}>초대 링크 보내기</button></>
-            : <button className="btn solid" onClick={() => act('inviteCode')}>초대 링크 만들기</button>}
+        {link ? <><p className="invite-link">{link}</p><button className="btn solid" onClick={share}>초대 링크 보내기</button></>
+          : <button className="btn solid" onClick={() => act('inviteCode')}>초대 링크 만들기</button>}
         <p className="muted small">처음 가입하는 친구만 쳐요. 이미 하고 있는 친구는 받을 수 없어요.</p>
       </Section>
       {waiting && <Section title="초대받은 보상"><p>나도 친구의 초대로 왔어요. 3시간을 공부하면 500 TD를 받아요.</p></Section>}

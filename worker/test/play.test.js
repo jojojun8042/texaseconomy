@@ -1,11 +1,14 @@
 // 연속 출석, 친구 초대, 관리자가 여는 이벤트
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, fails, HOME, HOUR, join, kst, newGame, step, T0 } from './helper.js';
+import { fails, HOME, HOUR, join as start, kst, newGame } from './helper.js';
 
 const MIN = 60000;
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
-const open = (o = {}) => { const g = newGame({ playFrom: 0, ...o }); g.boss = (op, body = {}) => g.do('boss', op, { admin: true, ...body }); return g; };
+const open = () => { const g = newGame(); g.boss = (op, body = {}) => g.do('boss', op, { admin: true, ...body }); return g; };
+// 가입하고 출석과 초대에 동의한 나라
+const agree = (g, uid) => g.do(uid, 'playAgree', { on: true });
+const join = (g, uid, cell) => { start(g, uid, cell); agree(g, uid); };
 let no = 0;
 // 지금부터 ms만큼 공부하고 기록을 보낸다
 const study = (g, uid, ms) => { const s = g.now; g.now += ms; return g.do(uid, 'sync', { logs: [{ id: `p${no++}`, end: g.now, segs: [['s', s, g.now]] }] }); };
@@ -59,14 +62,45 @@ test('출석 보상은 공부로 번 돈이 아니라서 GDP에 들어가지 않
   near(g.nation('a').study_td, 100);
 });
 
-test('켜지는 날 전의 공부는 출석으로 치지 않는다', () => {
-  const g = open({ playFrom: kst('2026-12-24T00:00:00') });
+test('동의하지 않으면 출석을 저장하지 않고, 동의하면 그날 공부부터 바로 친다', () => {
+  const g = open();
+  start(g, 'a', HOME);
+  assert.equal(study(g, 'a', HOUR).play, false);
+  nextMorning(g);
+  study(g, 'a', HOUR);
+  assert.equal(g.all('SELECT * FROM attend').length, 0);
+  const me = agree(g, 'a');
+  assert.equal(me.play, true);
+  assert.deepEqual(me.attend.days.map((d) => d.day), ['2026-12-23'], '동의하기 전날은 치지 않는다');
+  assert.equal(me.attend.streak, 1);
+});
+
+test('동의를 거두면 출석과 초대 코드를 지우고, 다시 동의해도 옛 기록이나 보상이 돌아오지 않는다', () => {
+  const g = open();
   join(g, 'a', HOME);
-  assert.equal(study(g, 'a', HOUR).attend.days.length, 0);
-  g.now = kst('2026-12-24T04:00:00');
-  assert.equal(study(g, 'a', 30 * MIN).attend.days.length, 0, '24일 새벽 5시 전은 23일이다');
-  g.now = kst('2026-12-24T10:00:00');
-  assert.deepEqual(study(g, 'a', HOUR).attend.days.map((d) => d.day), ['2026-12-24']);
+  g.do('a', 'inviteCode');
+  for (let i = 0; i < 3; i++) { study(g, 'a', HOUR); if (i < 2) nextMorning(g); }
+  const off = g.do('a', 'playAgree', { on: false });
+  assert.deepEqual([off.play, off.attend.days, off.invite.code], [false, [], null]);
+  study(g, 'a', HOUR);
+  assert.equal(g.all('SELECT * FROM attend').length, 0);
+  assert.equal(agree(g, 'a').attend.streak, 1);
+  assert.deepEqual(got(g, 'a', /연속 출석/), [100]);
+});
+
+test('이용이 정지된 동안에도 동의는 거둘 수 있다', () => {
+  const g = open();
+  join(g, 'a', HOME);
+  g.set('a', { suspended_from: g.now, suspended_until: g.now + 9 * 24 * HOUR });
+  assert.equal(g.do('a', 'playAgree', { on: false }).play, false);
+  assert.throws(() => agree(g, 'a'));
+});
+
+test('동의를 뜻하는 값이 정확히 true일 때만 동의로 친다', () => {
+  const g = open();
+  start(g, 'a', HOME);
+  fails(() => g.do('a', 'playAgree', { on: 'false' }), /동의/);
+  assert.equal(g.do('a', 'me').play, false);
 });
 
 // ---------- 친구 초대 ----------
@@ -79,7 +113,7 @@ test('초대 링크로 온 친구가 3시간을 공부하면 둘 다 500 TD를 �
   const c = code(g, 'a');
   assert.match(c, /^[A-Z2-9]{8}$/);
   assert.equal(code(g, 'a'), c, '코드는 늘 같다');
-  g.do('b', 'register', { nick: '친구', invite: c.toLowerCase() });
+  g.do('b', 'register', { nick: '친구', invite: c.toLowerCase(), play: true });
   assert.deepEqual(g.do('a', 'me').invite.friends, [{ nick: '친구', done: false }]);
   assert.equal(g.do('b', 'me').invite.waiting, true);
   study(g, 'b', 2 * HOUR);
@@ -94,15 +128,15 @@ test('초대 보상은 사람 수에 한정이 없다', () => {
   const g = open();
   join(g, 'a', HOME);
   const c = code(g, 'a');
-  for (let i = 0; i < 12; i++) { g.do(`f${i}`, 'register', { nick: `친구${i}`, invite: c }); const t = g.now; study(g, `f${i}`, 3 * HOUR); g.now = t; }
+  for (let i = 0; i < 12; i++) { g.do(`f${i}`, 'register', { nick: `친구${i}`, invite: c, play: true }); const t = g.now; study(g, `f${i}`, 3 * HOUR); g.now = t; }
   assert.equal(got(g, 'a', /초대/).length, 12);
 });
 
 test('틀린 초대 코드여도 가입은 되고, 이미 가입한 사람은 초대로 치지 않는다', () => {
   const g = open();
   join(g, 'a', HOME);
-  g.do('b', 'register', { nick: '친구', invite: 'ZZZZZZZZ' });
-  g.do('c', 'register', { nick: '셋째', invite: { x: 1 } });
+  g.do('b', 'register', { nick: '친구', invite: 'ZZZZZZZZ', play: true });
+  g.do('c', 'register', { nick: '셋째', invite: { x: 1 }, play: true });
   assert.deepEqual(g.do('a', 'me').invite.friends, []);
   study(g, 'b', 4 * HOUR);
   assert.deepEqual(got(g, 'b', /초대/), []);
@@ -112,11 +146,11 @@ test('기록을 지우고 다시 가입해도 초대 보상을 또 받을 수 �
   const g = open();
   join(g, 'a', HOME);
   const c = code(g, 'a');
-  g.do('b', 'register', { nick: '친구', invite: c });
+  g.do('b', 'register', { nick: '친구', invite: c, play: true });
   study(g, 'b', 3 * HOUR);
   g.do('b', 'deleteAccount');
   assert.deepEqual({ ...g.one('SELECT * FROM invited WHERE uid = ?', 'b') }, { uid: 'b', inviter: '', at: 0, ms: 0, done: 1 }, '받았다는 표시만 남는다');
-  g.do('b', 'register', { nick: '친구', invite: c });
+  g.do('b', 'register', { nick: '친구', invite: c, play: true });
   study(g, 'b', 3 * HOUR);
   assert.equal(got(g, 'a', /초대/).length, 1);
 });
@@ -124,7 +158,7 @@ test('기록을 지우고 다시 가입해도 초대 보상을 또 받을 수 �
 test('초대한 사람이 탈퇴해도 초대받은 사람은 받는다. 탈퇴하면 출석도 지운다', () => {
   const g = open();
   join(g, 'a', HOME);
-  g.do('b', 'register', { nick: '친구', invite: code(g, 'a') });
+  g.do('b', 'register', { nick: '친구', invite: code(g, 'a'), play: true });
   study(g, 'a', HOUR);
   g.do('a', 'deleteAccount');
   assert.equal(g.all('SELECT * FROM attend WHERE uid = ?', 'a').length, 0);
@@ -132,10 +166,16 @@ test('초대한 사람이 탈퇴해도 초대받은 사람은 받는다. 탈퇴�
   assert.deepEqual(got(g, 'b', /초대/), [500]);
 });
 
-test('켜지는 날 전에는 초대할 수 없다', () => {
-  const g = open({ playFrom: T0 + DAY });
-  join(g, 'a', HOME);
-  fails(() => g.do('a', 'inviteCode'), /12월 23일부터/);
+test('동의하지 않으면 초대할 수 없고, 초대받아도 누가 초대했는지 저장하지 않는다', () => {
+  const g = open();
+  start(g, 'a', HOME);
+  fails(() => g.do('a', 'inviteCode'), /동의/);
+  agree(g, 'a');
+  const c = code(g, 'a');
+  assert.equal(g.do('b', 'register', { nick: '친구', invite: c }).play, false);
+  assert.equal(g.all('SELECT * FROM invited').length, 0);
+  assert.equal(g.do('c', 'register', { nick: '셋째', invite: c, play: true }).play, true);
+  assert.equal(g.all('SELECT * FROM invited').length, 1);
 });
 
 // ---------- 이벤트 ----------

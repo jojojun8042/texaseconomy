@@ -218,3 +218,5 @@ summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; al
 .invite-link { background: var(--soft); border-radius: 6px; padding: 10px 12px; overflow-wrap: anywhere; user-select: all; }
 .event { position: absolute; z-index: 1; top: 12px; left: 12px; right: 60px; width: fit-content; background: var(--gold); color: var(--gold-ink); padding: 8px 12px; border-radius: 6px; font-size: .9375rem; } .event + .halt { top: 72px; }
 .good-banner { background: var(--gold); color: var(--gold-ink); }
+
+.two-btns { display: flex; gap: 8px; margin-top: 14px; } .notice .two-btns .btn { flex: 1; width: auto; } .play-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } .play-ask .plain { margin: 0; }

@@ -1,6 +1,6 @@
-// 연속 출석과 친구 초대
+// 연속 출석과 친구 초대. 따로 동의한 사람(nations.play_at이 동의한 때)의 것만 저장한다
 import { ATTEND_MIN, rewardAt, rewardText, streakAt } from '../../shared/attend.js';
-import { addDays, DAY, dayKey, dayKeyStart, HOUR, koreanTime } from '../../shared/time.js';
+import { addDays, DAY, dayKey, dayKeyStart, HOUR } from '../../shared/time.js';
 import { fail } from './game.js';
 
 const INVITE_MS = 3 * HOUR; // 초대받은 사람이 이만큼 공부하면 둘 다 받는다
@@ -16,13 +16,16 @@ const studied = (g, uid, day) => {
 // 새로 인정한 공부(accepted: [시작, 끝])를 출석과 초대에 더한다
 export function countStudy(g, uid, accepted, now) {
   if (!accepted.length) return;
-  attend(g, uid, accepted, now);
+  attend(g, uid, accepted.map(([s]) => dayKey(s)), now);
   invited(g, uid, accepted.reduce((sum, [s, e]) => sum + e - s, 0), now);
 }
 
-function attend(g, uid, accepted, now) {
+// list: 공부가 들어온 날들
+function attend(g, uid, list, now) {
+  const at = g.nation(uid).play_at;
+  if (!at) return;
   const days = daysOf(g, uid);
-  const fresh = [...new Set(accepted.map(([s]) => dayKey(s)))].filter((d) => !days.has(d) && dayKeyStart(d) >= g.playFrom && studied(g, uid, d) >= ATTEND_MIN).sort();
+  const fresh = [...new Set(list)].filter((d) => !days.has(d) && d >= dayKey(at) && studied(g, uid, d) >= ATTEND_MIN).sort();
   if (!fresh.length) return;
   for (const d of fresh) { days.add(d); g.run('INSERT INTO attend (uid, day) VALUES (?, ?)', uid, d); }
   // 늦게 온 기록이 빈 날을 메우면 그 뒤 날들의 연속 일수도 늘어난다. 이미 준 보상은 빼고 준다
@@ -42,16 +45,17 @@ export function attendInfo(g, uid, now) {
   const today = dayKey(now);
   const here = days.has(today);
   return {
-    from: g.playFrom > now && Number.isFinite(g.playFrom) ? dayKey(g.playFrom + 5 * HOUR) : null, day: today, today: here, todayMs: studied(g, uid, today), streak: streakAt(days, here ? today : addDays(today, -1)),
+    day: today, today: here, todayMs: studied(g, uid, today), streak: streakAt(days, here ? today : addDays(today, -1)),
     days: g.all('SELECT day, paid FROM attend WHERE uid = ? ORDER BY day DESC LIMIT 400', uid).map((r) => ({ ...r, streak: streakAt(days, r.day) })).reverse(),
   };
 }
 
 // ---------- 친구 초대 ----------
 
-function inviteCode(g, uid, _, now) {
-  if (now < g.playFrom) fail(`친구 초대는 ${koreanTime(g.playFrom).split(' ').slice(0, 2).join(' ')}부터 할 수 있어요.`);
-  if (g.named(uid).invite) return;
+function inviteCode(g, uid) {
+  const n = g.named(uid);
+  if (!n.play_at) fail('먼저 출석과 초대에 쓰는 정보를 저장하는 데 동의해 주세요.');
+  if (n.invite) return;
   let code;
   do code = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => LETTERS[b % LETTERS.length]).join('');
   while (g.one('SELECT uid FROM nations WHERE invite = ?', code));
@@ -60,7 +64,7 @@ function inviteCode(g, uid, _, now) {
 
 // 초대 링크로 가입했다. 코드가 틀려도 가입은 막지 않는다. 한 번 보상을 받은 계정은 다시 치지 않는다
 export function joinByInvite(g, uid, code, now) {
-  if (now < g.playFrom || typeof code !== 'string' || !code) return;
+  if (typeof code !== 'string' || !code) return;
   const by = g.one('SELECT uid FROM nations WHERE invite = ? AND uid != ?', code.trim().toUpperCase(), uid);
   if (by) g.run('INSERT OR IGNORE INTO invited (uid, inviter, at) VALUES (?, ?, ?)', uid, by.uid, now);
 }
@@ -93,4 +97,14 @@ export function forgetPlay(g, uid) {
   g.run('DELETE FROM invited WHERE uid = ? AND done = 0', uid);
 }
 
-export const ops = { inviteCode };
+// 동의하거나 거둔다. 동의하면 오늘 이미 한 공부부터 치고, 거두면 출석과 초대 기록을 지운다
+function playAgree(g, uid, { on }, now) {
+  const n = g.named(uid);
+  if (typeof on !== 'boolean') fail('동의할지 골라 주세요.');
+  if (on === !!n.play_at) return;
+  g.run('UPDATE nations SET play_at = ?, invite = NULL WHERE uid = ?', on ? now : 0, uid);
+  if (on) attend(g, uid, [dayKey(now)], now);
+  else forgetPlay(g, uid);
+}
+
+export const ops = { inviteCode, playAgree };

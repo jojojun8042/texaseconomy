@@ -26,6 +26,12 @@ export default function Settings() {
         {app.guide && !app.installed && <ol className="steps" role="status">{app.guide.map((t) => <li key={t}>{t}</li>)}</ol>}
       </Section>
       <Section title="게임 방법" side={<button className="link" onClick={startTutorial}>튜토리얼 다시 보기</button>}><Help /></Section>
+      {me.play && (
+        <Section title="연속 출석과 친구 초대">
+          <p>출석과 초대 정보를 저장하는 데 동의했어요.</p>
+          <AskButton ask="지금까지 출석한 날과 초대 기록이 지워지고, 친구에게 보낸 초대 링크도 쓸 수 없게 돼요. 이미 받은 보상은 그대로예요." onYes={() => act('playAgree', { on: false }, { done: '동의를 거두고 기록을 지웠어요.' })}>동의 거두기</AskButton>
+        </Section>
+      )}
       <Section title="계정">
         {auth && <button className="btn" onClick={() => signOut(auth)}>로그아웃</button>}
         <details>

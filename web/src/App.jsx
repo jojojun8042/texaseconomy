@@ -21,6 +21,7 @@ import { IndexBar, tone } from './components/Ui.jsx';
 import Login from './components/Login.jsx';
 import Register from './components/Register.jsx';
 import Notice from './components/Notice.jsx';
+import PlayConsent from './components/PlayConsent.jsx';
 import PriceLegend from './components/PriceLegend.jsx';
 import Nation from './components/Nation.jsx';
 import Economy from './components/Economy.jsx';
@@ -268,7 +269,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
         )}
         {pick && <div className="pickbar"><p><b>{pick.title}</b><span>{pick.chosen.length}칸 골랐어요</span></p><div className="btns"><button className="btn" onClick={() => endPick(null)}>그만두기</button><button className="btn solid" onClick={() => endPick(pick.chosen)}>다 골랐어요</button></div></div>}
         {message && !task && <p key={message.at} className={`toast ${message.bad ? 'bad-toast' : ''}`} role="status">{message.text}</p>}
-        {task ? <Tutorial key={task.id} step={task} started={tutorial.started} changed={tutorial.changed} note={message?.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice posted={site && site.notices} />}
+        {task ? <Tutorial key={task.id} step={task} started={tutorial.started} changed={tutorial.changed} note={message?.text} mapRef={mapRef} onNext={nextStep} onCell={onSelect} /> : <Notice posted={site && site.notices}><PlayConsent /></Notice>}
       </div>
     </Game.Provider>
   );
