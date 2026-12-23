@@ -35,7 +35,7 @@ node --test shared/*.test.js worker/test/*.test.js web/src/*.test.js web/test/*.
 3. Firebase 콘솔 > Authentication > 설정 > 승인된 도메인에 `economy.texaschess.kr`을 더해요.
 4. 배포할 때 Cloudflare Pages에 `economy.texaschess.kr`을 등록해요. 도메인 회사에서는 CNAME `economy`를 `texaseconomy.pages.dev`로 한 번 연결해요.
 
-플래너는 동의한 사람의 것만, 동의한 때부터 이 사이트에 공부 시작과 끝을 알려 줘요. 처음 공지에서 12월 29일부터 보내는 데만 동의한 사람은 29일 0시부터예요. 알림이 오는지 확인한 뒤 저장소 Variables에 `VERIFY_FROM`을 `2026-12-30T05:00:00+09:00`으로 넣고 배포를 다시 실행하면, 그때부터 타이머로 확인된 시간만 돈으로 쳐요.
+플래너는 동의한 사람의 것만, 동의한 때부터 이 사이트에 공부 시작과 끝을 알려 줘요. 처음 공지에서 12월 29일부터 보내는 데만 동의한 사람은 29일 0시부터예요. 2026년 12월 30일 새벽 5시부터는 타이머로 확인된 시간만 돈으로 쳐요. 켜지는 때는 `worker/src/world.js`의 `VERIFY_FROM`이에요. 급하게 옮길 때는 저장소 Variables에 `VERIFY_FROM`을 `2027-01-23T05:00:00+09:00`처럼 넣고 배포를 다시 실행해요. 옮기면 공지, 도움말, 플래너의 안내에 적은 날도 같이 고쳐요.
 
 ## 관리자 화면
 

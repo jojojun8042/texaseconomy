@@ -49,3 +49,11 @@ test('가장 새 공지 하나만 뜨므로, 앞 공지에 적은 약속도 모�
   assert.equal(before.id, '2026-12-22-rules');
   assert.deepEqual(now.lines.slice(-before.lines.length), before.lines);
 });
+
+test('공부 확인은 공지와 도움말에 적은 12월 30일 새벽 5시에 켜진다', () => {
+  const [, from] = read('worker/src/world.js').match(/const VERIFY_FROM = Date\.parse\('([^']+)'\)/) || [];
+  assert.equal(from, '2026-12-30T05:00:00+09:00');
+  const when = '12월 30일 새벽 5시부터';
+  assert.ok(NOTICES[0].lines.some((x) => x.startsWith(`${when} 텍사스 플래너의 타이머로 확인된 공부 시간만`)));
+  assert.ok(read('web/src/components/Help.jsx').includes(`${when}는 타이머로 확인된 시간만`));
+});
