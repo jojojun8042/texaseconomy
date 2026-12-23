@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../game.js';
+import { clanHue } from '../hues.js';
 import { api } from '../api.js';
 import { dayText, td } from '../util.js';
 import { Empty, Section, Swatch, Tabs } from './Ui.jsx';
@@ -7,7 +8,7 @@ import RelationTags from './RelationTags.jsx';
 
 export default function Ranking() {
   const { me, world, openNation } = useGame();
-  const hueOf = (x) => (clan ? x.hue : world.owners[x.id]?.hue ?? x.hue); // 지도에 칠한 색과 같게
+  const hueOf = (x) => (clan ? clanHue(x.id) : world.owners[x.id]?.hue ?? x.hue); // 지도에 칠한 색과 같게
   const [clan, setClan] = useState(false);
   const [week, setWeek] = useState(true); // 늦게 시작한 사람도 겨룰 수 있게 주간 순위를 먼저 보여 준다
   const [r, setR] = useState(null);

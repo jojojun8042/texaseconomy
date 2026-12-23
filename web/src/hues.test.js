@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clanCells, gap, spreadHues, MIN_GAP } from './hues.js';
+import { clanCells, clanHue, gap, spreadHues, MIN_GAP } from './hues.js';
 import { HOME, step } from '../../worker/test/helper.js';
 
 // HOME과 step(1) 둘 다와 붙은 칸
@@ -39,16 +39,15 @@ const clanWorld = (cells) => {
   return w;
 };
 
-test('같은 클랜끼리 붙어 있으면 그 땅을 한 덩어리로 묶는다', () => {
-  const w = clanWorld([[HOME, 'a'], [step(1), 'b'], [step(2), 'c']]);
-  assert.deepEqual(clanCells(w).map((x) => x.sort()), [[HOME, step(1)].sort()]);
+test('같은 클랜의 땅은 떨어져 있어도 한 클랜으로 모으고, 클랜이 없는 땅은 뺀다', () => {
+  const w = clanWorld([[HOME, 'a'], [step(1), 'b'], [step(2), 'c'], [step(8), 'b']]);
+  assert.deepEqual(clanCells(w).map((x) => [x.id, x.cells.sort()]), [[7, [HOME, step(1), step(8)].sort()]]);
 });
 
-test('같은 클랜이어도 서로 떨어져 있으면 테두리를 그리지 않는다', () => {
-  assert.deepEqual(clanCells(clanWorld([[HOME, 'a'], [step(8), 'b']])), []);
-});
-
-test('클랜원과 붙은 덩어리만 묶고, 떨어진 땅은 뺀다', () => {
-  const w = clanWorld([[HOME, 'a'], [step(1), 'b'], [step(8), 'a'], [step(9), 'a']]);
-  assert.deepEqual(clanCells(w).map((x) => x.sort()), [[HOME, step(1)].sort()]);
+test('클랜 색은 클랜마다 다르고 빨강은 쓰지 않는다', () => {
+  const hues = [1, 2, 3, 4, 5, 6].map(clanHue);
+  hues.forEach((h, i) => {
+    assert.ok(h >= 20 && h <= 340);
+    for (const x of hues.slice(i + 1)) assert.ok(gap(h, x) >= 25, `${h} ${x}`);
+  });
 });

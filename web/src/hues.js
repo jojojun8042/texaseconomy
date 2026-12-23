@@ -48,19 +48,18 @@ export function spreadHues(world, mine) {
   return { ...world, owners: Object.fromEntries(Object.entries(world.owners).map(([id, o]) => [id, { ...o, hue: hue.get(id) }])) };
 }
 
-// 서로 붙어 있는 같은 클랜 땅의 덩어리들. 주인이 둘 이상인 덩어리만 돌려줘서, 혼자 떨어진 땅에는 클랜 테두리를 그리지 않는다
+// 클랜마다 클랜원들의 칸 [{ id, cells }]. 땅이 떨어져 있어도 한 클랜이면 같은 색 점선으로 두른다
 export function clanCells(world) {
-  const owner = new Map(world.cells.map(([cell, who]) => [cell, who]));
-  const clanAt = (cell) => world.owners[owner.get(cell)]?.clan?.id;
-  const seen = new Set();
-  const out = [];
-  for (const start of owner.keys()) {
-    const clan = clanAt(start);
-    if (clan === undefined || seen.has(start)) continue;
-    const group = new Set([start]);
-    for (const c of group) for (const x of gridDisk(c, 1)) if (clanAt(x) === clan) group.add(x); // 도는 동안 넣은 칸도 이어서 돈다
-    for (const c of group) seen.add(c);
-    if (new Set([...group].map((c) => owner.get(c))).size > 1) out.push([...group]);
+  const out = new Map();
+  for (const [cell, who] of world.cells) {
+    const clan = world.owners[who]?.clan;
+    if (!clan) continue;
+    if (!out.has(clan.id)) out.set(clan.id, { id: clan.id, cells: [] });
+    out.get(clan.id).cells.push(cell);
   }
-  return out;
+  return [...out.values()];
 }
+
+// 클랜 점선의 색. 번호가 가까운 클랜끼리 겹치지 않게 황금각으로 돌린다
+export const clanHue = (id) => LOW + Math.round((((id * 137.508) % 360) / 360) * (HIGH - LOW));
+export const clanColor = (id, theme) => `hsl(${clanHue(id)}, 85%, ${theme === 'dark' ? 68 : 36}%)`;
