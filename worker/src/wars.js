@@ -311,7 +311,9 @@ function peaceAnswer(g, uid, { id, accept }, now) {
   const t = JSON.parse(o.terms);
   const held = new Set(occupied(g, w, o.uid));
   const mine = new Set(landOf(g, o.uid));
-  if (t.take.some((c) => !held.has(c)) || t.give.some((c) => !mine.has(c))) fail('그 사이에 땅 주인이 바뀌어서 이 조건으로는 끝낼 수 없어요. 새로 제안해 주세요.');
+  const capital = g.nation(o.uid).capital;
+  const stuck = (c) => c === capital || g.one('SELECT pledged FROM cells WHERE cell = ?', c).pledged; // 제안한 뒤에 수도가 됐거나 담보로 잡힌 칸
+  if (t.take.some((c) => !held.has(c)) || t.give.some((c) => !mine.has(c) || stuck(c))) fail('그 사이에 땅 주인이 바뀌어서 이 조건으로는 끝낼 수 없어요. 새로 제안해 주세요.');
   endWar(g, w, 'peace', null, now, [...t.take.map((c) => [c, o.uid]), ...t.give.map((c) => [c, uid])]);
   if (t.money) {
     const [from, to] = t.money > 0 ? [uid, o.uid] : [o.uid, uid];

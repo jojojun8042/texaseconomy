@@ -14,7 +14,7 @@ import SeaButton from './SeaButton.jsx';
 import RelationTags from './RelationTags.jsx';
 
 const FIELD = { farm: 'farms', factory: 'factories', house: 'houses', fort: 'forts', port: 'ports' };
-const WHAT = { farm: '하루 10 TD, 식량 +0.5', factory: '하루 30 TD, 환경 -0.5', house: '살 수 있는 인구 +250명', fort: '1.5배 센 공격에만 뚫려요', port: '바다 건너 땅을 살 수 있어요' };
+const WHAT = { farm: '하루 10 TD, 식량 +0.5', factory: '하루 30 TD, 환경 -0.5', house: '살 수 있는 인구 +250명, 인구 증가 +0.1%p', fort: '1.5배 센 공격에만 뚫려요', port: '바다 건너 땅을 살 수 있어요' };
 
 function Landmarks({ cell }) {
   const { setReach, reach } = useGame();

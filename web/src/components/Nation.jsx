@@ -105,7 +105,7 @@ function Overview() {
       </Section>
       <Section title="인구">
         <Rows list={[['지금', `${count(nation.pop)}명`], ['살 수 있는 인구', `${count(nation.capacity)}명`], ['하루 변화', nation.pop >= nation.capacity && growth > 0 ? '자리가 없어서 늘지 않아요' : `${growth > 0 ? '+' : ''}${percent(growth, 2)}`, growth < 0 ? 'bad' : '']]} />
-        <p className="muted small">칸을 사면 500명, 주택을 지으면 250명이 더 살 수 있어요.</p>
+        <p className="muted small">칸을 사면 500명, 주택을 지으면 250명이 더 살 수 있어요. 인구가 늘고 있을 때는 주택 하나마다 하루에 0.1%p 더 늘어요(5채까지).</p>
       </Section>
       <Soldiers key={nation.soldiers} />
       <Section title="공부">

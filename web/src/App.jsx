@@ -12,6 +12,7 @@ import { syncText } from './money.js';
 import { practiceServer } from './practice.js';
 import { cellAllowed, STEPS, wantsTutorial } from './tutorial.js';
 import { mapLabels } from './relations.js';
+import { spreadHues } from './hues.js';
 import { amount, cellTitle, haltText, shortCount, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
 import MapView, { flyTo } from './components/MapView.jsx';
@@ -68,7 +69,9 @@ export default function App() {
 function Play({ land, api, tutorial, seen, onTutorial }) {
   const [step, setStep] = useState(0); // 튜토리얼 단계
   const [me, setMe] = useState(null);
-  const [world, setWorld] = useState(null);
+  const [sent, setWorld] = useState(null); // 서버가 보낸 지도
+  const myId = me?.nation?.id;
+  const world = useMemo(() => sent && spreadHues(sent, myId), [sent, myId]); // 붙은 나라끼리 색이 비슷하지 않게 칠한다
   const [error, setError] = useState('');
   const [panel, setPanel] = useState(null); // { name, arg }
   const [reach, setReach] = useState(null);

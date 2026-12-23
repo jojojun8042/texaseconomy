@@ -81,11 +81,15 @@ export function nextIndices(s) {
   return { indices, why };
 }
 
-// 하루 인구 변화율. 0.005면 0.5% 늘어난다
-export function popChange(ix) {
+const HOUSE_GROWTH = 0.001; // 주택 하나가 더해 주는 하루 인구 증가율
+const MAX_HOUSES = 5; // 증가율에 쳐 주는 주택 수
+
+// 하루 인구 변화율. 0.005면 0.5% 늘어난다. 인구가 늘고 있을 때만 주택이 더 늘려 준다
+export function popChange(ix, houses = 0) {
   const mean = (ix.happy + ix.food + ix.health) / 3;
   let rate = Math.min(0.015, Math.max(-0.02, (0.005 * (mean - 40)) / 30));
   if (ix.food < WARN) rate = Math.min(0, rate);
+  if (rate > 0) rate += Math.min(houses, MAX_HOUSES) * HOUSE_GROWTH;
   if (ix.food < CRISIS) rate -= 0.01; // 기근
   if (ix.econ < CRISIS) rate -= 0.01; // 실업 사태
   if (ix.health < CRISIS) rate -= 0.02; // 전염병

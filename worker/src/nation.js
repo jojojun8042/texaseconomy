@@ -1,10 +1,10 @@
 // 나라 만들기, 공부 기록 받기, 정책, 내 정보
 import { fail, integer, money } from './game.js';
-import { cleanPolicy, DEFAULT_POLICY, printMoney, START_MONEY, START_POP } from '../../shared/economy.js';
+import { cleanPolicy, DEFAULT_POLICY, PRINT_DAYS, printMoney, START_MONEY, START_POP } from '../../shared/economy.js';
 import { INDICES, START_INDICES } from '../../shared/indices.js';
 import { legacyTD } from '../../shared/legacy.js';
 import { STUDY_STREAK_LIMIT, acceptStudy, logIntervals, studyTD, verifiedParts } from '../../shared/study.js';
-import { DAY, dayKey, dayStart, HOUR } from '../../shared/time.js';
+import { addDays, DAY, dayKey, dayStart, HOUR } from '../../shared/time.js';
 import { MAX_CONSCRIPT } from '../../shared/war.js';
 import { capacity, freeCell, ownCell } from './lands.js';
 import { forecast } from './settle.js';
@@ -97,11 +97,14 @@ function preview(g, uid, body, now) {
   return { forecast: forecast(g, { ...n, policy: JSON.stringify(checkPolicy(body.policy)) }, now) };
 }
 
+// 마지막으로 찍은 날부터 7일이 안 지났는지
+const printedLately = (n, now) => !!n.printed_day && dayKey(now) < addDays(n.printed_day, PRINT_DAYS);
+
 function print(g, uid, { amount }, now) {
   const n = g.started(uid);
   amount = money(amount);
-  if (n.printed_day === dayKey(now)) fail('화폐 발행은 하루에 한 번만 할 수 있어요.');
-  const r = printMoney(n.treasury, n.cpi, amount) || fail('국고의 10%까지만 찍을 수 있어요.');
+  if (printedLately(n, now)) fail(`화폐 발행은 7일에 한 번만 할 수 있어요. ${addDays(n.printed_day, PRINT_DAYS)}부터 다시 찍을 수 있어요.`);
+  const r = printMoney(n.treasury, n.cpi, amount) || fail('국고의 5%까지만 찍을 수 있어요.');
   g.run('UPDATE nations SET cpi = ?, printed_day = ? WHERE uid = ?', r.cpi, dayKey(now), uid);
   g.pay(uid, amount, '화폐 발행', now);
 }
@@ -189,13 +192,12 @@ export function nationInfo(g, uid, now) {
   const n = g.nation(uid);
   const cells = g.all('SELECT * FROM cells WHERE owner = ? ORDER BY cell', uid);
   const ix = JSON.parse(n.ix);
-  const day = dayKey(now);
   return {
     now, suspended: suspension(n, now),
     nation: {
       id: uid, nick: n.nick, hue: n.hue, joinedAt: n.joined_at, capital: n.capital, capitalMovedAt: n.capital_moved_at, protectedUntil: n.protected_until, restart: !!n.restart,
       pop: round(n.pop, 1), capacity: capacity(g, uid), soldiers: n.soldiers, treasury: round(n.treasury), deposit: round(n.deposit), cpi: round(n.cpi, 1),
-      indices: Object.fromEntries(INDICES.map((k) => [k, round(ix[k], 1)])), policy: JSON.parse(n.policy), printed: n.printed_day === day,
+      indices: Object.fromEntries(INDICES.map((k) => [k, round(ix[k], 1)])), policy: JSON.parse(n.policy), printed: printedLately(n, now), printAgain: n.printed_day ? addDays(n.printed_day, PRINT_DAYS) : null,
       credit: n.credit, goodLoans: n.good_loans, weekGdp: round(weekGdp(g, uid)), studyMs: n.study_ms, lastSync: n.last_sync, seenAlert: n.seen_alert, tutorialDone: !!n.tutorial_done,
       report: n.report ? JSON.parse(n.report) : null, forecast: n.capital ? forecast(g, n, now) : null,
     },

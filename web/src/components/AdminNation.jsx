@@ -11,6 +11,7 @@ import { api } from '../api.js';
 import { editOf, INDEX, MONEY, PEOPLE, startForm, studyText } from '../adminForm.js';
 import { ago, amount, cellTitle, count, dateText, dayText, percent, signed, td, timeText } from '../util.js';
 import { LogList } from './Admin.jsx';
+import { spreadHues } from '../hues.js';
 import { Empty, IndexBar, Num, Rows, Section, Swatch, Tabs } from './Ui.jsx';
 
 const MapView = lazy(() => import('./MapView.jsx'));
@@ -150,7 +151,7 @@ function Land({ d, ask }) {
     let live = true;
     Promise.all([fetch(landUrl).then((r) => r.arrayBuffer()), api('world'), import('./MapView.jsx')]).then(([b, world, { flyTo }]) => {
       if (!live) return;
-      setMap({ land: decodeLand(b), world });
+      setMap({ land: decodeLand(b), world: spreadHues(world, id) });
       setTimeout(() => flyTo(mapRef.current, n.capital, 12), 300);
     }).catch(() => live && setNote('지도를 불러오지 못했어요. 새로고침해 주세요.'));
     return () => { live = false; };

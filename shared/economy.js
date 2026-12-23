@@ -24,6 +24,9 @@ export const BUDGETS = {
   welfare: '복지', farm: '농업', health: '보건', safety: '치안', edu: '교육', env: '환경', industry: '산업', defense: '국방', tourism: '관광',
 };
 export const MAX_RATE = 10;
+export const WORK = 0.5; // 국민 한 명이 하루에 만드는 생산
+export const PRINT_SHARE = 0.05; // 한 번에 찍을 수 있는 돈: 국고의 5%
+export const PRINT_DAYS = 7; // 화폐 발행은 7일에 한 번
 
 // 처음 시작하는 나라의 설정. 지수 7개를 대략 지키는 예산이다
 export const DEFAULT_POLICY = {
@@ -51,7 +54,7 @@ export function cleanPolicy(p) {
 
 // 국민 생산과 하루 세금
 export function dailyMoney({ pop, soldiers, indices, taxes, taxBoost }) {
-  const production = (pop - soldiers) * 0.2 * (indices.econ / 50);
+  const production = (pop - soldiers) * WORK * (indices.econ / 50);
   const home = production * 0.6; // 가계 소득
   const firm = production * 0.4; // 기업 이익
   let mult = 1 + taxBoost;
@@ -91,9 +94,9 @@ export function nextCpi(cpi, { rate, vat }) {
   return Math.min(200, Math.max(90, next));
 }
 
-// 국고의 10%까지 돈을 새로 찍는다. 찍을 수 없는 양이면 null
+// 국고의 5%까지 돈을 새로 찍는다. 찍을 수 없는 양이면 null
 export function printMoney(treasury, cpi, amount) {
-  if (!(amount > 0) || amount > treasury * 0.1 + 1e-9) return null;
+  if (!(amount > 0) || amount > treasury * PRINT_SHARE + 1e-9) return null;
   return { amount, cpi: Math.min(200, cpi + (amount / treasury) * 100) };
 }
 

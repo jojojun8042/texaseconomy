@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../game.js';
 import { amount, percent, signed, td } from '../util.js';
-import { BUDGETS, MAX_RATE, TAXES } from '../../../shared/economy.js';
+import { BUDGETS, MAX_RATE, PRINT_SHARE, TAXES } from '../../../shared/economy.js';
 import { INDEX_NAMES, INDICES } from '../../../shared/indices.js';
 import { aheadOf } from '../indexView.js';
 import { AskButton, Num, Rows, Section } from './Ui.jsx';
@@ -40,7 +40,7 @@ export default function Economy() {
   const taxHelp = (k) => { const i = TAX_INDEX[k]; return i ? `${TAX_HELP[k]}. 지금 ${INDEX_NAMES[i]} ${nation.indices[i]}점이에요.` : TAX_HELP[k]; };
   const set = (group, k, v) => setDraft({ ...draft, [group]: { ...draft[group], [k]: v } });
   const total = Object.values(draft.budgets).reduce((s, v) => s + (v || 0), 0);
-  const maxPrint = Math.floor(nation.treasury * 10) / 100;
+  const maxPrint = Math.floor(nation.treasury * PRINT_SHARE * 100) / 100;
   const income = f.money.tax + f.money.facility + f.money.tourism - f.money.upkeep - f.money.army;
   return (
     <>
@@ -68,9 +68,9 @@ export default function Economy() {
         <Rows list={[['지금 물가', amount(nation.cpi)], ['GDP에 주는 영향', nation.cpi === 100 ? '없어요' : `실질 GDP가 명목 GDP의 ${percent(100 / nation.cpi)}예요`]]} />
       </Section>
       <Section title="화폐 발행">
-        <p className="muted small">하루 한 번, 국고의 10%까지 새로 찍을 수 있어요. 찍은 비율만큼 물가가 올라서 순위에는 도움이 안 돼요.</p>
+        <p className="muted small">7일에 한 번, 국고의 5%까지 새로 찍을 수 있어요. 찍은 비율만큼 물가가 올라서 순위에는 도움이 안 돼요.</p>
         <Num label="찍을 돈" value={print} onChange={setPrint} max={maxPrint} step={0.01} unit="TD" />
-        <AskButton disabled={!print || nation.printed} ask={print ? `${td(print)}를 찍으면 물가가 ${amount(Math.min(200, nation.cpi + (print / nation.treasury) * 100))}로 올라요.` : ''} onYes={() => act('print', { amount: print }, { done: `${td(print)}를 찍었어요.` }).then(() => setPrint(null))}>{nation.printed ? '오늘은 이미 찍었어요' : '화폐 찍기'}</AskButton>
+        <AskButton disabled={!print || nation.printed} ask={print ? `${td(print)}를 찍으면 물가가 ${amount(Math.min(200, nation.cpi + (print / nation.treasury) * 100))}로 올라요.` : ''} onYes={() => act('print', { amount: print }, { done: `${td(print)}를 찍었어요.` }).then(() => setPrint(null))}>{nation.printed ? `${nation.printAgain}부터 다시 찍을 수 있어요` : '화폐 찍기'}</AskButton>
       </Section>
     </>
   );

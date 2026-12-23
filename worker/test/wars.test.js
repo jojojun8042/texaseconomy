@@ -285,3 +285,29 @@ test('탈퇴하면 전쟁이 끝나고 땅은 빈 땅이 된다', () => {
   assert.equal(owner(g, 3), null);
   g.nextDay();
 });
+
+test('종전안에 넣은 칸으로 수도를 옮겼으면, 상대가 받아도 그 조건으로는 끝낼 수 없다', () => {
+  const g = front();
+  const war = start(g);
+  const none = { take: [], give: [], money: 0, vassal: null, vassalDays: 0, nap: 0 };
+  g.do('b', 'peaceOffer', { war, terms: { ...none, give: [step(8)] } });
+  g.do('b', 'moveCapital', { cell: step(8) });
+  const offer = g.do('a', 'me').wars[0].offers[0];
+  fails(() => g.do('a', 'peaceAnswer', { id: offer.id, accept: true }), /새로 제안/);
+  assert.equal(owner(g, 8), 'b');
+  assert.equal(g.do('a', 'me').wars.length, 1, '전쟁은 그대로다');
+});
+
+test('종전안에 넣은 칸이 그 뒤 담보로 잡혔으면, 상대가 받아도 그 조건으로는 끝낼 수 없다', () => {
+  const g = front();
+  join(g, 'c', step(-30));
+  g.set('c', { treasury: 5000 });
+  const war = start(g);
+  const none = { take: [], give: [], money: 0, vassal: null, vassalDays: 0, nap: 0 };
+  g.do('b', 'peaceOffer', { war, terms: { ...none, give: [step(7)] } });
+  g.do('c', 'offerLoan', { to: 'b', amount: 500, rate: 1, days: 2, cells: [step(7)] });
+  g.do('b', 'answerLoan', { id: g.do('b', 'me').loans.offers[0].id, accept: true });
+  const offer = g.do('a', 'me').wars[0].offers[0];
+  fails(() => g.do('a', 'peaceAnswer', { id: offer.id, accept: true }), /새로 제안/);
+  assert.ok(g.one('SELECT pledged FROM cells WHERE cell = ?', step(7)).pledged, '담보는 그대로다');
+});

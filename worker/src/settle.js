@@ -62,7 +62,7 @@ function plan(g, n, now, zone, luck) {
     indices: ix, ...people, budgets: paid, taxes, rate, cpi: n.cpi, farms: sum('farms'), factories: sum('factories'),
     landmarks: eff.index, budgetBoost: eff.budget, studyHours: n.study_ms / HOUR, war, popGrowth: n.pop_growth,
   });
-  const growth = popChange(ix);
+  const growth = popChange(ix, sum('houses'));
   const pop = Math.min(capacity(g, n.uid), n.pop * (1 + growth));
   const interest = Math.min(n.deposit, DEPOSIT_CAP) * DEPOSIT_RATE;
   const parts = { study: studyTD(n.study_ms), production: income.production, facility, tourism, invest: n.invest + interest };
@@ -151,10 +151,10 @@ function settlePrices(g, T, day, zone) {
   g.run('DELETE FROM price_log WHERE day < ?', addDays(today, -7));
 }
 
-// 30일 넘게 안 들어온 나라는 수도만 남긴다
+// 30일 넘게 안 들어온 나라는 수도와 대출 담보로 잡힌 칸만 남긴다
 function settleDormant(g, T) {
   for (const n of g.all('SELECT uid, capital FROM nations WHERE capital IS NOT NULL AND last_seen < ?', T - DORMANT)) {
-    const rest = g.all('SELECT cell FROM cells WHERE owner = ? AND cell != ? AND occupier IS NULL', n.uid, n.capital);
+    const rest = g.all('SELECT cell FROM cells WHERE owner = ? AND cell != ? AND occupier IS NULL AND pledged = 0', n.uid, n.capital);
     for (const c of rest) freeCell(g, c.cell);
     if (rest.length) g.alert(n.uid, 'rest', '30일 넘게 쉬어서 수도를 뺀 땅이 모두 빈 땅이 됐어요.', T);
   }

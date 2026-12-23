@@ -114,6 +114,15 @@ test('인구 변화율은 행복, 식량, 건강 평균을 따른다', () => {
   assert.ok(Math.abs(popChange({ ...START_INDICES, happy: 25, food: 30, health: 20 }) + 0.0025) < 1e-12);
 });
 
+test('주택 하나마다 인구가 하루 0.1%p 더 늘고, 5채까지 쳐 준다', () => {
+  const base = popChange({ ...START_INDICES });
+  assert.ok(Math.abs(popChange({ ...START_INDICES }, 2) - (base + 0.002)) < 1e-12);
+  assert.ok(Math.abs(popChange({ ...START_INDICES }, 9) - (base + 0.005)) < 1e-12);
+  // 인구가 줄고 있을 때는 주택이 막아 주지 않는다
+  const shrink = { ...START_INDICES, happy: 25, food: 30, health: 20 };
+  assert.equal(popChange(shrink, 5), popChange(shrink));
+});
+
 test('위기에는 인구가 더 줄고, 식량이 30 미만이면 늘지 않는다', () => {
   assert.equal(popChange({ ...START_INDICES, happy: 100, health: 100, food: 29 }), 0);
   const base = popChange({ ...START_INDICES });

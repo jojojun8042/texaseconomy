@@ -139,15 +139,15 @@ test('새벽 5시 정산: 세금이 들어오고 예산이 나가고 GDP가 적�
   g.do('a', 'sync', { logs: [log('x', T0, T0 + 2 * HOUR)] });
   g.nextDay();
   const n = g.nation('a');
-  near(n.treasury, 1200 + 21.84 - 28);
+  near(n.treasury, 1200 + 54.6 - 28);
   const gdp = g.one('SELECT * FROM gdp WHERE uid = ?', 'a');
   assert.equal(gdp.day, '2026-12-22');
-  near(gdp.real, 300);
+  near(gdp.real, 450);
   near(n.pop, 500 * (1 + (0.005 * (190 / 3 - 40)) / 30));
   assert.equal(n.study_ms, 0, '다음 날 공부는 0부터 센다');
   const report = g.do('a', 'me').nation.report;
   assert.equal(report.day, '2026-12-22');
-  near(report.money.tax, 21.84);
+  near(report.money.tax, 54.6);
 });
 
 test('같은 날을 두 번 정산하지 않고, 오래 비워도 하루씩 모두 정산한다', () => {
@@ -193,15 +193,19 @@ test('설정이 범위를 벗어나면 받지 않는다', () => {
   fails(() => g.do('a', 'policy', { policy: p }), /범위/);
 });
 
-test('화폐 발행은 하루 한 번, 국고의 10%까지다', () => {
+test('화폐 발행은 7일에 한 번, 국고의 5%까지다', () => {
   const g = newGame();
   join(g, 'a', HOME);
-  fails(() => g.do('a', 'print', { amount: 101 }), /10%/);
-  g.do('a', 'print', { amount: 100 });
-  near(g.nation('a').treasury, 1100);
-  near(g.nation('a').cpi, 110);
-  fails(() => g.do('a', 'print', { amount: 1 }), /하루에 한 번/);
+  fails(() => g.do('a', 'print', { amount: 51 }), /5%/);
+  g.do('a', 'print', { amount: 50 });
+  near(g.nation('a').treasury, 1050);
+  near(g.nation('a').cpi, 105);
+  assert.equal(g.do('a', 'me').nation.printed, true);
+  fails(() => g.do('a', 'print', { amount: 1 }), /7일에 한 번/);
+  g.nextDay(6);
+  fails(() => g.do('a', 'print', { amount: 1 }), /7일에 한 번/);
   g.nextDay();
+  assert.equal(g.do('a', 'me').nation.printed, false);
   g.do('a', 'print', { amount: 1 });
 });
 
@@ -213,7 +217,7 @@ test('징병은 인구의 20%까지, 전쟁이 없을 때만 해산한다', () =
   assert.equal(g.nation('a').soldiers, 100);
   const before = g.nation('a').treasury;
   g.nextDay();
-  near(g.nation('a').treasury, before + 21.84 * 0.8 - 28 - 10);
+  near(g.nation('a').treasury, before + 54.6 * 0.8 - 28 - 10);
   g.do('a', 'soldiers', { n: 0 });
 });
 
@@ -260,6 +264,32 @@ test('30일 넘게 안 들어오면 수도만 남고 순위에서 빠진다', ()
   assert.equal(g.do('b', 'world').owners.a.resting, true);
   g.do('a', 'me');
   assert.equal(g.do('b', 'world').owners.a.resting, false);
+});
+
+test('30일 넘게 쉬어도 대출 담보로 잡힌 칸은 빈 땅이 되지 않는다', () => {
+  const g = newGame();
+  join(g, 'a', HOME);
+  join(g, 'c', step(-30));
+  give(g, 'a', step(1), step(2));
+  g.set('c', { treasury: 5000 });
+  g.do('c', 'offerLoan', { to: 'a', amount: 500, rate: 1, days: 30, cells: [step(2)] });
+  g.do('a', 'answerLoan', { id: g.do('a', 'me').loans.offers[0].id, accept: true });
+  g.set('a', { last_seen: g.now - 10 * DAY }); // 갚는 날보다 먼저 30일이 차게
+  for (let i = 0; i < 22; i++) { g.nextDay(); g.do('c', 'me'); }
+  assert.ok(g.one("SELECT 1 AS x FROM loans WHERE state = 'on'"), '대출은 아직 갚기 전이다');
+  assert.equal(g.one('SELECT owner FROM cells WHERE cell = ?', step(1)), null, '담보가 아닌 칸은 빈 땅이 된다');
+  assert.equal(g.one('SELECT owner FROM cells WHERE cell = ?', step(2))?.owner, 'a');
+});
+
+test('주택이 있으면 정산 때 인구가 더 빨리 는다', () => {
+  const grow = (houses) => {
+    const g = newGame();
+    join(g, 'a', HOME);
+    if (houses) g.run('UPDATE cells SET houses = ? WHERE owner = ?', houses, 'a');
+    g.nextDay();
+    return g.nation('a').pop;
+  };
+  assert.ok(Math.abs(grow(2) - grow(0) - 500 * 0.002) < 1e-6);
 });
 
 test('주간 순위는 월요일부터, 1위에게 배지를 준다', () => {

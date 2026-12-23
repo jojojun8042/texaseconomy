@@ -74,11 +74,11 @@ test('비싸게 체결될 걸 알고 국고를 비워도 주문을 없던 일로
   g.do('a', 'order', { id: SAM, side: 'buy', qty: 2 });
   g.set('a', { treasury: 0 });
   at(g, '2026-12-23T13:00:00', close('2026-12-22', 125000));
+  assert.ok(g.nation('a').treasury >= 0 && g.nation('a').treasury < 1.3, '체결하고 남은 돈만 있다 (아래 me가 새벽 정산을 하기 전)');
   const s = g.do('a', 'me').stocks;
   assert.equal(s.orders[0].state, 'done');
   near(s.holdings[0].qty, 1.6, 0.011); // 맡아 둔 200.6 TD로 살 수 있는 만큼
   assert.ok(s.holdings[0].cost <= 200.6 && s.holdings[0].cost > 199);
-  assert.ok(g.nation('a').treasury >= 0 && g.nation('a').treasury < 1.3);
   assert.ok(g.do('a', 'me').alerts.some((x) => /삼성전자.*국고가 모자라/.test(x.text)));
 });
 
