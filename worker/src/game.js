@@ -34,7 +34,7 @@ let OPS = null;
 const allOps = () => (OPS ||= { ...nation.ops, ...lands.ops, ...bank.ops, ...diplomacy.ops, ...wars.ops, ...stocks.ops, ...clans.ops, ...ranking.ops, ...ports.ops, ...admin.ops, ...adminDeals.ops, ...adminSite.ops, ...play.ops });
 const isAdminOp = (op) => [admin, adminDeals, adminSite].some((m) => Object.hasOwn(m.ops, op));
 // 내 정보를 통째로 다시 돌려주지 않아도 되는 요청
-const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'stock', 'preview', 'study', 'deleteAccount']);
+const READS = new Set(['me', 'world', 'cell', 'nation', 'ranking', 'clans', 'stock', 'preview', 'study', 'deleteAccount']);
 
 export class Game {
   // store: { sql(질의, ...값) → 줄 목록, exec(여러 문장), atomic(함수) }

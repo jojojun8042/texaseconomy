@@ -255,3 +255,51 @@ test('친구 초대에 링크와 초대한 친구가 보인다', async () => {
   assert.match(html, /500 TD/);
   assert.match(html, /친구나라 아직 3시간이 안 됐어요/);
 });
+
+test('클랜 목록에서 인원과 클랜원이 보이고, 신청할 수 있을 때만 가입 신청 버튼이 나온다', async () => {
+  const g = newGame();
+  const ids = Array.from({ length: 11 }, (_, i) => `p${i}`);
+  ids.forEach((u, i) => join(g, u, step(i * 2)));
+  g.do('p0', 'clanCreate', { name: '큰별' });
+  g.do('p8', 'clanCreate', { name: '작은별' });
+  const { ClanRows } = await vite.ssrLoadModule('/src/components/Clan.jsx');
+  const { Game } = await vite.ssrLoadModule('/src/game.js');
+  const rows = (uid, more = {}) => {
+    const game = view(g, uid);
+    Object.assign(game.me, more);
+    const html = renderToString(React.createElement(Game.Provider, { value: game }, React.createElement(ClanRows, { list: g.do(uid, 'clans').list, onJoin() {} })));
+    assert.doesNotMatch(html, /NaN|undefined|\[object/);
+    return html.replace(/<!-- -->/g, '');
+  };
+  const joins = (html) => html.split('가입 신청</button>').length - 1;
+
+  const free = rows('p9');
+  assert.equal(joins(free), 2);
+  assert.match(free, /큰별/);
+  assert.match(free, /1\/8명/);
+  assert.match(free, /p0_나라/);
+
+  assert.equal(joins(rows('p0')), 0, '이미 클랜이 있으면 보기만 한다');
+  assert.match(rows('p0'), /내 클랜/);
+  g.do('p9', 'clanJoin', { id: g.do('p9', 'clans').list[0].id });
+  assert.equal(joins(rows('p9')), 0, '한 번에 한 곳만 신청한다');
+  assert.match(rows('p9'), /신청함/);
+  assert.equal(joins(rows('p10', { suspended: { until: g.now + DAY } })), 0, '정지 중에는 보기만 한다');
+  assert.equal(joins(rows('p10', { pause: { from: g.now - 1, until: g.now + DAY, reason: '시험' } })), 0, '점검 중에는 보기만 한다');
+  assert.equal(joins(rows('p10', { pause: { from: g.now + 1, until: g.now + DAY, reason: '시험' } })), 2, '점검 전에는 신청할 수 있다');
+
+  g.run("INSERT INTO wars (a, b, at, start_at, state) VALUES ('p10', 'p8', 0, 0, 'on')");
+  const { code } = g.do('p0', 'me').clan.mine;
+  for (const u of ids.slice(1, 8)) { g.do(u, 'clanJoin', { code }); g.do('p0', 'clanAnswer', { id: u, accept: true }); }
+  const none = rows('p10');
+  assert.equal(joins(none), 0);
+  assert.match(none, /8\/8명/);
+  assert.match(none, /자리가 없어요/);
+  assert.match(none, /전쟁 중인 나라가 있어서/);
+
+  g.do('p7', 'clanLeave');
+  assert.equal(joins(rows('p7')), 0, '나온 지 24시간이 안 되면 보기만 한다');
+  const left = await draw('Clan', view(g, 'p7'));
+  assert.match(left, /24시간/);
+  assert.match(left, /클랜 목록/);
+});

@@ -6,7 +6,7 @@ import { DAY } from '../../shared/time.js';
 
 export { World } from './world.js';
 
-const READS = ['me', 'world', 'cell', 'nation', 'ranking', 'stock'];
+const READS = ['me', 'world', 'cell', 'nation', 'ranking', 'clans', 'stock'];
 // 플래너 사이트에서는 공부 시작과 끝 알리기, 계정 삭제만 부를 수 있게 열어 준다
 const PLANNER_ORIGIN = 'https://planner.texaschess.kr';
 const PLANNER_OPS = ['study', 'deleteAccount'];

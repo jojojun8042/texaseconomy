@@ -1,4 +1,4 @@
-// 클랜: 만들기, 초대 코드로 신청하기, 승인, 강퇴, 금고
+// 클랜: 목록, 만들기, 목록이나 초대 코드로 신청하기, 승인, 강퇴, 금고
 import { fail, integer, money } from './game.js';
 import { DAY, dayKey } from '../../shared/time.js';
 import { josa } from '../../shared/josa.js';
@@ -53,9 +53,32 @@ function clanCreate(g, uid, { name }, now) {
   g.run('DELETE FROM clan_requests WHERE uid = ?', uid);
 }
 
-function clanJoin(g, uid, { code }, now) {
+// 이 나라가 들어갈 수 없는 이유. 'full': 꽉 찼다, 'war': 클랜원과 전쟁 중이다, '': 들어갈 수 있다
+const stopOf = (g, uid, members) => (members.length >= g.rules.clanSize ? 'full' : members.some((m) => atWar(g, m.uid, uid)) ? 'war' : '');
+
+// 모두에게 보여 주는 클랜 목록. 초대 코드와 금고는 넣지 않는다. 자리가 있는 클랜, 사람이 많은 클랜이 위로 온다
+function clans(g, uid) {
+  g.named(uid);
+  const list = g.all('SELECT id, name, leader FROM clans ORDER BY id').map((c) => {
+    const members = membersOf(g, c.id);
+    return { ...c, members: members.map((m) => ({ id: m.uid, nick: g.nick(m.uid) })), stop: stopOf(g, uid, members) };
+  });
+  return { list: list.sort((a, b) => (a.stop === 'full') - (b.stop === 'full') || b.members.length - a.members.length) };
+}
+
+// 목록에서 골랐을 때
+function pickClan(g, uid, id) {
+  const c = (Number.isInteger(id) && g.one('SELECT * FROM clans WHERE id = ?', id)) || fail('없어진 클랜이에요. 목록을 다시 열어 주세요.');
+  const stop = stopOf(g, uid, membersOf(g, c.id));
+  if (stop === 'full') fail(`클랜은 ${g.rules.clanSize}명까지 들어올 수 있어요.`);
+  if (stop === 'war') fail('클랜원과 전쟁 중이라 들어갈 수 없어요.');
+  return c;
+}
+
+// 목록에서 고르면 id, 초대 코드를 적으면 code가 온다
+function clanJoin(g, uid, { id, code }, now) {
   checkFree(g, uid, now);
-  const c = g.one('SELECT * FROM clans WHERE code = ?', String(code || '').trim().toUpperCase()) || fail('초대 코드가 맞지 않아요.');
+  const c = id !== undefined ? pickClan(g, uid, id) : g.one('SELECT * FROM clans WHERE code = ?', String(code || '').trim().toUpperCase()) || fail('초대 코드가 맞지 않아요.');
   g.run('INSERT OR REPLACE INTO clan_requests (uid, clan, at) VALUES (?, ?, ?)', uid, c.id, now);
   g.alert(c.leader, 'clan', `${josa(g.nick(uid), '이', '가')} 클랜에 들어오고 싶어 해요.`, now);
 }
@@ -141,4 +164,4 @@ export function clanInfo(g, uid, now) {
   };
 }
 
-export const ops = { clanCreate, clanJoin, clanCancel, clanAnswer, clanKick, clanLeave, clanDonate, clanGrant };
+export const ops = { clans, clanCreate, clanJoin, clanCancel, clanAnswer, clanKick, clanLeave, clanDonate, clanGrant };

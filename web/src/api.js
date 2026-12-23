@@ -1,6 +1,6 @@
 import { auth, DEV_SKIP, DEV_UID } from './firebase.js';
 
-const READS = ['me', 'world', 'cell', 'nation', 'ranking', 'stock'];
+const READS = ['me', 'world', 'cell', 'nation', 'ranking', 'clans', 'stock'];
 
 async function token() {
   if (DEV_UID) return `dev:${DEV_UID}`;
