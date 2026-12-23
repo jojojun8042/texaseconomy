@@ -45,7 +45,8 @@ test('조약과 전쟁 등의 조정은 새로 공지하고 꽉 찬 30일, 관�
 });
 
 test('가장 새 공지 하나만 뜨므로, 앞 공지에 적은 약속도 모두 담는다', () => {
-  const [now, before] = NOTICES;
-  assert.equal(before.id, '2026-12-22-rules');
-  assert.deepEqual(now.lines.slice(-before.lines.length), before.lines);
+  const [now, deals, rules] = NOTICES;
+  assert.equal(rules.id, '2026-12-22-rules');
+  assert.deepEqual(deals.lines.slice(-rules.lines.length), rules.lines);
+  assert.deepEqual(now.lines.slice(-deals.lines.length), deals.lines);
 });
