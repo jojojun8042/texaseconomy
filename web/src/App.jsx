@@ -14,6 +14,7 @@ import { practiceServer } from './practice.js';
 import { cellAllowed, STEPS, wantsTutorial } from './tutorial.js';
 import { mapLabels } from './relations.js';
 import { spreadHues } from './hues.js';
+import { watchSheet } from './sheet.js';
 import { amount, cellTitle, haltText, pauseText, shortCount, timeLeft, unseen } from './util.js';
 import Icon from './components/Icon.jsx';
 import MapView, { flyTo } from './components/MapView.jsx';
@@ -93,6 +94,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
   const version = useRef();
   const lastSync = useRef(0);
   const mapRef = useRef(null);
+  const panelRef = useRef(null);
   const site = useSite();
 
   const toast = useCallback((text, bad = false) => setMessage({ text, bad, at: Date.now() }), []);
@@ -171,6 +173,13 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
     mapRef.current?.easeTo({ zoom: Math.min(mapRef.current.getZoom(), 8) });
   }, [toast]);
   const go = useCallback((name, arg) => { setReach(null); if (name !== 'cell') setSeaOn(false); setPanel(name && { name, arg }); }, []);
+  // 휴대폰에서 창을 쓸어내리면 닫는다. 튜토리얼 중에는 눌러야 할 곳이 사라지지 않게 끈다
+  const swipe = !!panel && !tutorial;
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!swipe || !el) return undefined;
+    return watchSheet(el, { isSheet: () => getComputedStyle(el).getPropertyValue('--sheet').trim() === '1', onClose: () => go(null) });
+  }, [swipe, panel?.name, panel?.arg, go]);
   const show = useCallback((cell, landmark = null) => { setPanel({ name: 'cell', arg: cell }); setReach(landmark); flyTo(mapRef.current, cell); }, []);
   const openNation = useCallback((id) => go('diplomacy', id), [go]);
   // 지도에서 칸 여러 개를 고르게 한다. 고른 칸 목록이나, 그만두면 null을 돌려준다
@@ -259,7 +268,7 @@ function Play({ land, api, tutorial, seen, onTutorial }) {
         <div className="stage"><MapView land={land} world={world} uid={nation.id} labels={labels} selected={selected} reach={reach} pick={cue || pick || seaPick} onSelect={onSelect} mapRef={mapRef} /><PriceLegend />{me.event && started && !panel && <p className="event" role="status"><b>{me.event.name}</b> {me.event.text} {timeLeft(me.event.until, now)} 남았어요.</p>}{!me.suspended && pauseText(me.pause, now) && <p className="banner warn halt" role="status">{pauseText(me.pause, now)}</p>}{me.suspended && <p className="banner crisis halt" role="status">{haltText(me.suspended)} 보기와 게임 기록 삭제만 할 수 있어요. 이의는 이용약관에 적힌 이메일로 보내 주세요.</p>}</div>
         {!started && !panel && !tutorial && <p className="guide">지도를 확대해서 수도로 삼을 빈 칸을 골라 주세요. 색이 옅을수록 땅값이 싸서 넓히기 쉽고, 랜드마크 근처는 효과를 받아요. 섬에서 시작하면 바닷가에 항구를 지어야 다른 땅으로 갈 수 있어요.</p>}
         {panel && (
-          <aside className="panel" aria-label={menu ? menu[1] : '칸'}>
+          <aside ref={panelRef} className="panel" aria-label={menu ? menu[1] : '칸'}>
             <div className="panel-head"><h2>{menu ? menu[1] : cellTitle(panel.arg, nation.capital, cellBonus(panel.arg).mark)}</h2><button className="icon-btn" onClick={() => go(null)} aria-label="닫기"><Icon name="close" /></button></div>
             <div className="panel-body" key={`${panel.name}-${panel.arg || ''}`}>
               {panel.name === 'cell' && <Cell cell={panel.arg} />}
