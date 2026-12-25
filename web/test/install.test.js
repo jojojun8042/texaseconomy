@@ -47,7 +47,8 @@ test('링크를 보내면 뜨는 그림이 있고 적힌 크기 그대로다', (
   const { origin, pathname } = new URL(image);
   assert.equal(origin, 'https://economy.texaschess.kr');
   assert.equal(pngSize(`public${pathname}`), `${meta('og:image:width')}x${meta('og:image:height')}`);
-  assert.ok(meta('og:image:alt'));
+  assert.match(meta('og:image:alt'), /Texas Economy/);
+  assert.match(meta('og:description'), /공부로 국가 운영하기/);
   assert.equal(meta('twitter:card'), 'summary_large_image');
 });
 
